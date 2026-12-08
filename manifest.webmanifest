@@ -1,7 +1,7 @@
 {
-  "name": "Swarajya: Empires of India",
-  "short_name": "Swarajya",
-  "description": "A strategy game of medieval Indian kingdoms: forts, regiments, spies, treaties and a ruler's dilemmas.",
+  "name": "Shasan: Age of Empires",
+  "short_name": "Shasan",
+  "description": "Shasan means rule. A strategy game of empires, from the forts of the Deccan to the whole world: regiments, spies, treaties, trade and a ruler's dilemmas.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

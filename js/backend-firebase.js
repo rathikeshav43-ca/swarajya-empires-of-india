@@ -55,7 +55,7 @@ export default {
     return new Promise((resolve, reject) => {
       const rz = new window.Razorpay({
         key: o.keyId, amount: o.amount, currency: o.currency, order_id: o.orderId,
-        name: 'Swarajya: Empires of India', description: 'Premium for one year', theme: { color: '#f28a2e' },
+        name: 'Shasan: Age of Empires', description: 'Premium for one year', theme: { color: '#f28a2e' },
         handler: async r => { try { await Fn.httpsCallable(fns, 'verifyPayment')({ orderId: r.razorpay_order_id, paymentId: r.razorpay_payment_id, signature: r.razorpay_signature }); resolve(true); } catch (e) { reject(e); } },
         modal: { ondismiss: () => resolve(false) }
       });

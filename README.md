@@ -1,4 +1,4 @@
-# Swarajya: Empires of India
+# Shasan: Age of Empires
 
 A turn-based strategy game of medieval Indian kingdoms, played in the browser on phones, tablets and laptops. Take forts, raise regiments, send spies, sign treaties and keep your people loyal while rival empires march against you.
 
