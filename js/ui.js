@@ -1,13 +1,20 @@
 /* Swarajya interface: map, pan and zoom, command cards, side panel, menus and dialogs. */
 'use strict';
-let RESV = false, POP = null, MODE = null, SUB = null, DRAG = false, VB = null, VB0 = null, TECHSEL = null, PEND = [];
+let OPENSEC = {}, OPENBOX = 'info', LASTSEL = null, RESV = false, POP = null, MODE = null, SUB = null, DRAG = false, VB = null, VB0 = null, TECHSEL = null, PEND = [];
 
 /* ---------- view: pan and zoom ---------- */
 function setView() { $('#map').setAttribute('viewBox', `${VB.x} ${VB.y} ${VB.w} ${VB.h}`); updateNear(); }
-function fitView() { const v = SC.view; VB = { x: v[0], y: v[1], w: v[2], h: v[3] }; VB0 = { ...VB }; setView(); }
+function fitView() {
+  const v = SC.view, r = $('#map').getBoundingClientRect(), W = r.width || innerWidth, H = r.height || innerHeight, phone = W <= 700;
+  const shut = $('#game').classList.contains('sideshut');
+  const L = phone ? 8 : 92, R = phone ? 8 : (shut ? 48 : 352), T = phone ? 96 : 66, B = phone ? 70 : 64;
+  const fw = Math.max(120, W - L - R), fh = Math.max(120, H - T - B), s = Math.min(fw / v[2], fh / v[3]);
+  const ox = L + (fw - v[2] * s) / 2, oy = T + (fh - v[3] * s) / 2;
+  VB = { x: v[0] - ox / s, y: v[1] - oy / s, w: W / s, h: H / s }; VB0 = { ...VB }; setView();
+}
 function svgPt(cx, cy) { const s = $('#map'), p = s.createSVGPoint(); p.x = cx; p.y = cy; return p.matrixTransform(s.getScreenCTM().inverse()); }
 function clampView() { const mx = VB0.w * .25, my = VB0.h * .25; VB.x = clamp(VB.x, VB0.x - mx, VB0.x + VB0.w - VB.w + mx); VB.y = clamp(VB.y, VB0.y - my, VB0.y + VB0.h - VB.h + my); }
-function zoomAt(f, px, py) { const w = clamp(VB.w * f, VB0.w / 8, VB0.w * 1.2); const k = w / VB.w; VB.x = px - (px - VB.x) * k; VB.y = py - (py - VB.y) * k; VB.w = w; VB.h = VB.h * k; clampView(); setView(); placeCtx(); }
+function zoomAt(f, px, py) { const w = clamp(VB.w * f, Math.min(VB0.w / 8, ($('#map').getBoundingClientRect().width || innerWidth) / 3.6), VB0.w * 1.2); const k = w / VB.w; VB.x = px - (px - VB.x) * k; VB.y = py - (py - VB.y) * k; VB.w = w; VB.h = VB.h * k; clampView(); setView(); placeCtx(); }
 function zoomCenter(f) { zoomAt(f, VB.x + VB.w / 2, VB.y + VB.h / 2); }
 function initPanZoom() {
   const s = $('#map'), pts = new Map(); let start = null, pinch = null;
@@ -22,6 +29,8 @@ function initPanZoom() {
   s.addEventListener('pointerup', up); s.addEventListener('pointercancel', up);
   s.addEventListener('wheel', e => { e.preventDefault(); const p = svgPt(e.clientX, e.clientY); zoomAt(e.deltaY > 0 ? 1.15 : 1 / 1.15, p.x, p.y); }, { passive: false });
   $('#zIn').onclick = () => zoomCenter(1 / 1.3); $('#zOut').onclick = () => zoomCenter(1.3); $('#zFit').onclick = () => { fitView(); placeCtx(); };
+  $('#side').addEventListener('click', e => { const h = e.target.closest('#side > .box > h4'); if (!h) return; e.stopPropagation(); const id = h.parentElement.id; OPENBOX = OPENBOX === id ? null : id; applyAcc(); });
+  $('#sideTog').onclick = e => { e.stopPropagation(); const open = $('#game').classList.contains('sideshut'); sideShut(!open); if (open && matchMedia('(max-width:700px)').matches && (POP || S.sel)) { POP = null; S.sel = null; SUB = null; render(); } };
   $('#zRes').onclick = () => { RESV = !RESV; $('#zRes').classList.toggle('on', RESV); renderMap(); };
 }
 
@@ -30,6 +39,10 @@ function drawStatic() {
   const m = $('#mapw'); m.style.setProperty('--landc', SC.land); m.style.setProperty('--seac', SC.sea);
   const REL = TR.get(SC);
   $('#bgL').innerHTML = `<rect x="${SC.view[0] - 2000}" y="${SC.view[1] - 2000}" width="${SC.view[2] + 4000}" height="${SC.view[3] + 4000}" class="${SC.seaLanes.length ? 'sea' : 'land'}"/><rect x="${SC.view[0]}" y="${SC.view[1]}" width="${SC.view[2]}" height="${SC.view[3]}" class="land"/>${REL ? REL.base + `<image href="${REL.img}" x="${SC.view[0]}" y="${SC.view[1]}" width="${SC.view[2]}" height="${SC.view[3]}" preserveAspectRatio="none"/>` + REL.overlay + REL.glyph : SC.bg}`;
+  { const [x, y, w, h] = SC.view, M = 4000;
+    $('#frame').innerHTML = `<path fill-rule="evenodd" fill="#0b110e" opacity=".9" d="M${x - M} ${y - M}h${w + 2 * M}v${h + 2 * M}h${-w - 2 * M}z M${x} ${y}v${h}h${w}v${-h}z"/>`
+      + [10, 6, 3].map((d, i) => `<rect x="${x - d}" y="${y - d}" width="${w + 2 * d}" height="${h + 2 * d}" fill="none" stroke="#000" stroke-opacity="${[.12, .2, .3][i]}" stroke-width="${d}"/>`).join('')
+      + `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="#b89a5a" stroke-width="2.5"/><rect x="${x - 7}" y="${y - 7}" width="${w + 14}" height="${h + 14}" fill="none" stroke="#6e5a34" stroke-width="1.5"/>`; }
   $('#roads').innerHTML = ROADS.map(([a, b]) => `<line class="road" x1="${F[a].x}" y1="${F[a].y}" x2="${F[b].x}" y2="${F[b].y}"/>`).join('') + SEAR.map(([a, b]) => `<line class="searoad" x1="${F[a].x}" y1="${F[a].y}" x2="${F[b].x}" y2="${F[b].y}"/>`).join('');
 }
 
@@ -57,8 +70,11 @@ function render() {
   $$('[data-pop]').forEach(b => { b.classList.toggle('on', POP === b.dataset.pop); const d = b.querySelector('.dot'); if (dots[b.dataset.pop] && !d) b.insertAdjacentHTML('beforeend', '<span class="dot"></span>'); else if (!dots[b.dataset.pop] && d) d.remove(); });
   renderMap(); infoPanel(); kingPanel(); powPanel();
   $('#recent').innerHTML = S.log.slice(0, 6).map(([m, c]) => `<div class="${c}">${m}</div>`).join('');
+  if (S.sel !== LASTSEL) { LASTSEL = S.sel; if (S.sel) OPENBOX = 'info'; }
+  applyAcc();
   const h = $('#hint'); if (MODE) { h.hidden = false; h.innerHTML = `<span>Marching from ${F[MODE].n}: tap a glowing fort${S.nodes[MODE].u.cav ? ' (blue rings: cavalry only, two roads)' : ''}</span><button class="btn" id="hc">Cancel</button>`; $('#hc').onclick = () => { MODE = null; render(); }; } else h.hidden = true;
   ctxMenu(); renderPop(); flushPending();
+  $('#game').classList.toggle('sheet', !!(POP || !$('#ctx').hidden));
 }
 function renderMap() {
   const tg = MODE ? targets(MODE) : { one: [], two: [] }, TH = threats();
@@ -93,7 +109,9 @@ function renderMap() {
   }).join('');
   renderForts();
   $$('.node').forEach(el => { const go = e => { if (e) e.stopPropagation(); if (DRAG) return; clickNode(el.dataset.f); }; el.onclick = go; el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); clickNode(el.dataset.f); } }; });
-  $('#legend').innerHTML = Object.entries(FAC).map(([k, v]) => `<span class="${S.dead[k] ? 'dead' : ''}"><i style="background:${v[1]}"></i>${v[0]}</span>`).join('') + '<span>Zoom in (or tap View) to see each fort up close · Tag: your troops, bar = health, red edge = tired · ⚠n: enemy arrives in n seasons · ! = unrest · dotted orange = siege</span>';
+  $('#legend').innerHTML = Object.entries(FAC).map(([k, v]) => `<span class="${S.dead[k] ? 'dead' : ''}"><i style="background:${v[1]}"></i>${v[0]}</span>`).join('') + '<button data-lg>Key</button><span class="lgt">Zoom in (or tap View) to see each fort up close · Tag: your troops, bar = health, red edge = tired · ⚠n: enemy arrives in n seasons · ! = unrest · dotted orange = siege · Res: regional resources</span>';
+  const lb = $('#legend [data-lg]'); if (lb) lb.onclick = e => { e.stopPropagation(); $('#legend').classList.toggle('shut'); lb.textContent = $('#legend').classList.contains('shut') ? 'Key' : 'Hide key'; };
+  if (lb && !$('#legend').classList.contains('shut')) lb.textContent = 'Hide key';
 }
 const avgHp = n => { const all = nodeU(n), t = sumU(all); if (!t) return 100; return Math.round(UN.reduce((a, x) => a + all[x.k] * (n.hp[x.k] ?? 100), 0) / t); };
 
@@ -168,7 +186,7 @@ function after() { render(); save(); checkEnd(); }
 /* ---------- side panel ---------- */
 function infoPanel() {
   const b = $('#info'), id = S.sel;
-  if (!id) { b.innerHTML = `<h4>${SC.title}</h4><p>Tap any fort. Its orders open beside it: march, attack, recruit, build, govern, bombard, besiege, send a spy.</p><p class="inc">Drag to pan, pinch or scroll to zoom. Kingdom-wide decisions are in the top bar; this panel shows the numbers behind them.</p>`; return; }
+  if (!id) { b.innerHTML = `<h4>${SC.title}</h4><p>Tap any fort. Its orders open beside it: march, attack, recruit, build, govern, bombard, besiege, send a spy.</p><p class="inc">Drag to pan, pinch or scroll to zoom. Kingdom-wide decisions are in the menu on the left (along the bottom on phones); this panel shows the numbers behind them.</p>`; return; }
   const f = F[id], n = S.nodes[id], v = VIS[id] || 0;
   if (n.o === 'S') {
     const all = nodeU(n), raw = uStr(all, 'd', 0, n.hp);
@@ -218,26 +236,36 @@ function treatyBtns(f) {
   if (t > 0) h += `<button class="btn sm" data-tr="${f}:0">Renounce</button>`;
   return h + '</span>';
 }
+/* the Details panel: one section open at a time, the rest folded */
+function applyAcc() { $$('#side > .box').forEach(b => b.classList.toggle('shut', b.id !== OPENBOX)); }
+function sideShut(v) { $('#game').classList.toggle('sideshut', v); try { localStorage.setItem('swarajya-side', v ? '0' : '1'); } catch (e) { } }
+/* a drawer section that opens on its own and collapses when another opens */
+function secs(list) {
+  const want = OPENSEC[POP] || list[0][0];
+  return list.filter(x => x[3] !== false).map(([id, title, body, show, note]) => `<section class="psec ${want === id ? 'open' : ''}" data-sec="${id}"><h5>${title}${note ? `<small>${note}</small>` : ''}</h5><div class="psb">${body}</div></section>`).join('');
+}
 function renderPop() {
   const p = $('#pop'); if (!POP) { p.hidden = true; return; } let t = '', h = '';
   if (POP === 'treasury') {
     t = 'Treasury'; const i = income();
-    h = `<p class="inc">Tax rate</p><div class="seg">${['Low', 'Normal', 'High'].map((x, k) => `<button class="btn sm ${S.tax === k ? 'on' : ''}" data-tax="${k}">${x}</button>`).join('')}</div>
-    <p class="inc" style="margin-top:6px">Low: ×0.7 hon, +2 loyalty and +1 fort morale a season. High: ×1.35 hon, −3 loyalty and −2 fort morale a season.</p>
-    <div class="dr"><span>Trade goods<br><small>Grain, wood, stone, iron, horses and saltpetre are bought and sold in the Market.</small></span><button class="btn sm" data-gomkt>Open market</button></div>
-    <div class="dr"><span>This season<br><small>${sgn(i.gold)} hon, ${sgn(i.grain)} grain${S.debt ? ` · loan: ${S.debt} repayments left` : ''}</small></span></div>`;
+    h = secs([
+      ['tax', 'Tax rate', `<div class="seg">${['Low', 'Normal', 'High'].map((x, k) => `<button class="btn sm ${S.tax === k ? 'on' : ''}" data-tax="${k}">${x}</button>`).join('')}</div><p class="inc" style="margin-top:6px">Low: ×0.7 hon, +2 loyalty and +1 fort morale a season. High: ×1.35 hon, −3 loyalty and −2 fort morale a season.</p>`, true, ['Low', 'Normal', 'High'][S.tax]],
+      ['season', 'This season', `<p class="inc">${sgn(i.gold)} hon, ${sgn(i.grain)} grain${S.debt ? ` · loan: ${S.debt} repayments left` : ''}. The full breakdown is under Kingdom accounts in the Details panel.</p>`, true, `${sgn(i.gold)} hon`],
+      ['trade', 'Trade goods', `<div class="dr"><span><small>Grain, wood, stone, iron, horses and saltpetre are bought and sold in the Market.</small></span><button class="btn sm" data-gomkt>Open market</button></div>`, true]]);
   } else if (POP === 'diplo') {
     t = 'Diplomacy';
-    h = `<p class="inc">${envoyLeft() < 1 ? 'Your envoys have all left this season.' : `${envoyLeft()} envoy${envoyLeft() > 1 ? 's' : ''} available. Gifts worth 30 hon lower anger by 15; treaties also take an envoy.`}${Object.keys(RIV).length ? ` ${Object.keys(RIV).map(k => FAC[k][0]).join(' and ')} resent whoever courts the other.` : ''}</p>` +
+    const relHtml = `<p class="inc">${envoyLeft() < 1 ? 'Your envoys have all left this season.' : `${envoyLeft()} envoy${envoyLeft() > 1 ? 's' : ''} available. Gifts worth 30 hon lower anger by 15; treaties also take an envoy.`}${Object.keys(RIV).length ? ` ${Object.keys(RIV).map(k => FAC[k][0]).join(' and ')} resent whoever courts the other.` : ''}</p>` +
       powers().filter(alive).map(f => { const v = S.anger[f]; return `<div class="dr"><span><b>${FULL[f]}</b><br><small>Anger ${v} · ${S.allies[f] ? `your ally against the ${FAC[S.allies[f]][0]}` : v >= TH1() ? 'at war' : v >= TH0() ? 'counter-attacking' : v >= CALM() ? 'hostile' : v >= 20 ? 'wary' : 'friendly'}${RIV[f] && alive(RIV[f]) ? ` · ${FAC[RIV[f]][0]} +5 if courted` : ''}${f !== 'L' ? ` · <b>${TREATY[S.treaty[f]]}</b>` : ''}</small>${f !== 'L' ? treatyBtns(f) : ''}</span><button class="btn sm" data-env="${f}" ${envoyLeft() < 1 || S.gold < 30 ? 'disabled' : ''}>Envoy</button></div>`; }).join('') +
       (Object.keys(S.dead).length ? `<p class="inc" style="margin-top:8px">Destroyed: ${Object.keys(S.dead).map(f => `${FULL[f]} (${whenOf(S.dead[f])})`).join(', ')}.</p>` : '') +
-      balanceHtml() + rivalsHtml() +
-      `<p class="inc" style="margin-top:8px">Peace (anger under 35): their armies leave you alone and anger cools faster. Military access (under 25): your troops may enter and cross their forts. Treaties collapse at anger 50; breaking one yourself shames you before every court.</p><p class="inc">${Object.values(COAL).map(c => `<b style="color:${Object.entries(COAL).some(([k, cc]) => cc === c && S.coal[k]) ? 'var(--red)' : 'var(--mute)'}">${c.n}</b>: ${c.d}`).join('<br>')}</p>`;
+      '';
+    const rulesHtml = `<p class="inc" style="margin-top:8px">Peace (anger under 35): their armies leave you alone and anger cools faster. Military access (under 25): your troops may enter and cross their forts. Treaties collapse at anger 50; breaking one yourself shames you before every court.</p><p class="inc">${Object.values(COAL).map(c => `<b style="color:${Object.entries(COAL).some(([k, cc]) => cc === c && S.coal[k]) ? 'var(--red)' : 'var(--mute)'}">${c.n}</b>: ${c.d}`).join('<br>')}</p>`;
+    const hot = powers().filter(f => alive(f) && S.anger[f] >= TH0()).length;
+    h = secs([['rel', 'Relations', relHtml, true, hot ? `${hot} hostile` : `${envoyLeft()} envoy${envoyLeft() === 1 ? '' : 's'} free`], ['bal', 'Balance of power', balanceHtml(), true, S.gc ? 'coalition against you' : ''], ['riv', 'Between the other powers', rivalsHtml(), true, `${Object.keys(S.war || {}).length} wars`], ['rules', 'How treaties and pacts work', rulesHtml, true]]);
   } else if (POP === 'intel') {
     t = 'Spy network'; const cost = has('spyschool') ? 25 : 40;
-    h = `<div class="dr"><span>${spiesIdle()} idle of ${S.agents.length} agents<br><small>Up to 4. Tap an enemy fort to send one in; once inside, its card offers missions.</small></span><button class="btn sm" data-hire ${S.gold < cost || S.agents.length >= 4 ? 'disabled' : ''}>Hire (${cost})</button></div>` +
-      S.agents.map(a => `<div class="dr"><span><b>${a.name}</b><br><small>Loyalty ${a.loy} · Skill ${a.skill} · ${a.at ? `in ${F[a.at].n} until ${whenOf(a.until)}` : 'idle'}</small></span>${a.at ? `<span><button class="btn sm" data-go="${a.at}">Show</button> <button class="btn sm" data-recall="${a.id}">Recall</button></span>` : ''}</div>`).join('') +
-      '<p class="inc" style="margin-top:6px">Skill raises success and lowers the chance of capture, and grows with each success. A captured agent with low loyalty may confess who sent him.</p>';
+    h = secs([['ag', 'Agents', `<div class="dr"><span>${spiesIdle()} idle of ${S.agents.length} agents<br><small>Up to 4. Tap an enemy fort to send one in; once inside, its card offers missions.</small></span><button class="btn sm" data-hire ${S.gold < cost || S.agents.length >= 4 ? 'disabled' : ''}>Hire (${cost})</button></div>` +
+      S.agents.map(a => `<div class="dr"><span><b>${a.name}</b><br><small>Loyalty ${a.loy} · Skill ${a.skill} · ${a.at ? `in ${F[a.at].n} until ${whenOf(a.until)}` : 'idle'}</small></span>${a.at ? `<span><button class="btn sm" data-go="${a.at}">Show</button> <button class="btn sm" data-recall="${a.id}">Recall</button></span>` : ''}</div>`).join(''), true, `${spiesIdle()} idle`],
+      ['how', 'How spying works', '<p class="inc" style="margin-top:6px">Skill raises success and lowers the chance of capture, and grows with each success. A captured agent with low loyalty may confess who sent him. Send agents by tapping an enemy fort on the map.</p>', true]]);
   } else if (POP === 'reform') {
     t = 'Tech tree'; const r = S.ref, sel = REF.find(x => x.k === TECHSEL);
     h = `<p class="inc">${r.cur ? `Researching <b style="color:var(--ink)">${REF.find(z => z.k === r.cur).n}</b>: ${r.left} season${r.left > 1 ? 's' : ''} left.` : 'Pick a tech: pay now and it takes effect after a few seasons. Each tier needs one tech from the tier before it.'}</p>
@@ -252,11 +280,12 @@ function renderPop() {
     }).join('') : '<p class="inc">No known armies are marching on you. Armies out of sight can still surprise you: watchtowers, spies and the codebreakers tech extend your warning.</p>';
   } else if (POP === 'market') {
     t = 'Market'; const P = partners(), sp = spread();
-    h = P.length ? `<p class="inc">Trading with: ${P.map(f => f === 'L' ? FAC.N[0] : FAC[f][0]).join(', ')}. Powers at war with you (anger ${TH0()}+) refuse to trade, which shrinks supply and raises prices. Spread ${Math.round(sp * 100)}% (fewer partners means a wider spread). Buying pushes a price up; selling pushes it down; the pressure fades each season.</p>` : '<p class="inc" style="color:var(--red)">Every power is at war with you: the market is closed until relations improve.</p>';
-    h += `<table class="bk mkt"><tr><td><b>Good</b></td><td>You have</td><td>Buy</td><td>Sell</td><td></td></tr>${Object.keys(RES).map(r => { const lp = (S.lastPrice || {})[r], mp = midPrice(r), tr = lp ? (mp > lp * 1.03 ? '<span style="color:var(--red)">▲</span>' : mp < lp * .97 ? '<span style="color:var(--ok)">▼</span>' : '') : ''; const cb = canBuy(r); const q = r === 'grain' ? 50 : 10; return `<tr><td>${RES[r].n} ${tr}<br><span class="inc">${cb ? 'from ' + suppliers(r).map(f => f === 'L' ? 'local lords' : FAC[f][0]).join(', ') : 'no supplier'}</span></td><td>${have(r)}</td><td>${cb ? buyPrice(r) : '–'}</td><td>${canSell() ? sellPrice(r) : '–'}</td><td><span class="cb" style="justify-content:flex-end;margin:0"><button class="btn sm" data-mt="buy:${r}:${q}" ${!cb || S.gold < Math.ceil(buyPrice(r) * q) ? 'disabled' : ''}>Buy ${q}</button><button class="btn sm" data-mt="sell:${r}:${q}" ${!canSell() || have(r) < q ? 'disabled' : ''}>Sell ${q}</button></span></td></tr>`; }).join('')}</table>`;
-    h += `<div class="dr" style="display:block"><b>Standing order</b><small style="display:block">Filled at the end of a season if the price reaches your limit. Hon (or goods) are set aside now and returned if the order expires after 4 seasons.</small>
+    let ph = P.length ? `<p class="inc">Trading with: ${P.map(f => f === 'L' ? FAC.N[0] : FAC[f][0]).join(', ')}. Powers at war with you (anger ${TH0()}+) refuse to trade, which shrinks supply and raises prices. Spread ${Math.round(sp * 100)}% (fewer partners means a wider spread). Buying pushes a price up; selling pushes it down; the pressure fades each season.</p>` : '<p class="inc" style="color:var(--red)">Every power is at war with you: the market is closed until relations improve.</p>';
+    ph += `<table class="bk mkt"><tr><td><b>Good</b></td><td>You have</td><td>Buy</td><td>Sell</td><td></td></tr>${Object.keys(RES).map(r => { const lp = (S.lastPrice || {})[r], mp = midPrice(r), tr = lp ? (mp > lp * 1.03 ? '<span style="color:var(--red)">▲</span>' : mp < lp * .97 ? '<span style="color:var(--ok)">▼</span>' : '') : ''; const cb = canBuy(r); const q = r === 'grain' ? 50 : 10; return `<tr><td>${RES[r].n} ${tr}<br><span class="inc">${cb ? 'from ' + suppliers(r).map(f => f === 'L' ? 'local lords' : FAC[f][0]).join(', ') : 'no supplier'}</span></td><td>${have(r)}</td><td>${cb ? buyPrice(r) : '–'}</td><td>${canSell() ? sellPrice(r) : '–'}</td><td><span class="cb" style="justify-content:flex-end;margin:0"><button class="btn sm" data-mt="buy:${r}:${q}" ${!cb || S.gold < Math.ceil(buyPrice(r) * q) ? 'disabled' : ''}>Buy ${q}</button><button class="btn sm" data-mt="sell:${r}:${q}" ${!canSell() || have(r) < q ? 'disabled' : ''}>Sell ${q}</button></span></td></tr>`; }).join('')}</table>`;
+    const oh = `<div class="dr" style="display:block"><small style="display:block">Filled at the end of a season if the price reaches your limit. Hon (or goods) are set aside now and returned if the order expires after 4 seasons.</small>
     <div class="cb"><select id="oSide" class="txt" style="width:auto"><option value="buy">Buy</option><option value="sell">Sell</option></select><input id="oQty" class="txt" type="number" min="1" value="20" style="width:80px"><select id="oRes" class="txt" style="width:auto">${Object.keys(RES).map(r => `<option value="${r}">${RES[r].n}</option>`).join('')}</select><span class="inc" style="align-self:center">at</span><input id="oLim" class="txt" type="number" step="0.1" min="0.1" value="5" style="width:80px"><span class="inc" style="align-self:center">hon each</span><button class="btn sm pri" data-ord>Place</button></div></div>`;
-    h += S.orders.map(o => `<div class="dr"><span>${o.side === 'buy' ? 'Buy' : 'Sell'} ${o.qty} ${RES[o.r].n.toLowerCase()} at ${o.side === 'buy' ? '≤' : '≥'} ${o.limit}<br><small>Now ${o.side === 'buy' ? buyPrice(o.r) : sellPrice(o.r)} · expires ${whenOf(o.until)}</small></span><button class="btn sm" data-ocan="${o.id}">Cancel</button></div>`).join('');
+    const lh = S.orders.map(o => `<div class="dr"><span>${o.side === 'buy' ? 'Buy' : 'Sell'} ${o.qty} ${RES[o.r].n.toLowerCase()} at ${o.side === 'buy' ? '≤' : '≥'} ${o.limit}<br><small>Now ${o.side === 'buy' ? buyPrice(o.r) : sellPrice(o.r)} · expires ${whenOf(o.until)}</small></span><button class="btn sm" data-ocan="${o.id}">Cancel</button></div>`).join('');
+    h = secs([['prices', 'Prices', ph, true, P.length ? `${P.length} trading partners` : 'closed'], ['order', 'Place a standing order', oh, true], ['mine', 'Your open orders', lh || '<p class="inc">None yet.</p>', true, `${S.orders.length}`]]);
   } else if (POP === 'log') { t = 'Chronicle'; h = `<div class="log">${S.log.map(([m, c]) => `<div class="${c}">${m}</div>`).join('')}</div>`; }
   else if (POP === 'menu') {
     t = 'Menu';
@@ -265,7 +294,8 @@ function renderPop() {
   }
   p.classList.toggle('wide', POP === 'reform' || POP === 'market');
   p.innerHTML = `<div class="ph"><b>${t}</b><button class="x" data-pc aria-label="Close">×</button></div>${h}`; p.hidden = false;
-  if (!matchMedia('(max-width:700px)').matches) { const btn = document.querySelector(`[data-pop="${POP}"]`).getBoundingClientRect(); p.style.top = (btn.bottom + 6) + 'px'; p.style.left = clamp(btn.left, 8, innerWidth - p.offsetWidth - 8) + 'px'; } else { p.style.top = ''; p.style.left = ''; }
+  p.style.top = ''; p.style.left = '';
+  p.querySelectorAll('.psec > h5').forEach(hd => hd.onclick = e => { e.stopPropagation(); const sec = hd.parentElement, id = sec.dataset.sec, was = sec.classList.contains('open'); p.querySelectorAll('.psec').forEach(x => x.classList.remove('open')); if (!was) sec.classList.add('open'); OPENSEC[POP] = was ? '-' : id; });
   const on = (sel, fn) => p.querySelectorAll(sel).forEach(b => b.onclick = e => { e.stopPropagation(); fn(b); render(); save(); });
   on('[data-pc]', () => { POP = null; }); on('[data-gomkt]', () => { POP = 'market'; });
  on('[data-mt]', b => { const [side, r, q] = b.dataset.mt.split(':'); trade(r, +q, side); });

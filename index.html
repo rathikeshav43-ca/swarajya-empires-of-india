@@ -58,41 +58,37 @@
 </div>
 
 <div id="game" hidden>
-<div class="gtop">
-<div class="t"><b id="gWhen"></b><span id="gGoal"></span></div>
-<div class="stat" id="stats"></div>
-<nav class="acts" aria-label="Kingdom">
-<button class="btn tb" data-pop="treasury">Treasury</button>
-<button class="btn tb" data-pop="market">Market</button>
-<button class="btn tb" data-pop="diplo">Diplomacy</button>
-<button class="btn tb" data-pop="intel">Spies</button>
-<button class="btn tb" data-pop="reform">Tech tree</button>
-<button class="btn tb" data-pop="alerts">Threats</button>
-<button class="btn tb" data-pop="log">Chronicle</button>
-<button class="btn tb" data-pop="menu">Menu</button>
-</nav>
-<button class="btn pri" id="endBtn">End season</button>
-<button class="btn" id="crownBtn" hidden style="border-color:var(--gold);color:var(--gold)"></button>
-</div>
-<div class="pop" id="pop" hidden></div>
-<div class="gmain">
 <div class="mapw" id="mapw">
 <svg id="map" role="img" aria-label="Campaign map">
 <defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10z" fill="context-stroke"/></marker></defs>
-<g id="bgL"></g><g id="roads"></g><g id="marches"></g><g id="forts"></g><g id="nodes"></g>
+<g id="bgL"></g><g id="roads"></g><g id="marches"></g><g id="forts"></g><g id="nodes"></g><g id="frame"></g>
 </svg>
-<div class="zoom"><button class="btn" id="zIn" aria-label="Zoom in">+</button><button class="btn" id="zOut" aria-label="Zoom out">&minus;</button><button class="btn" id="zFit" aria-label="Show whole map" style="font-size:14px">Fit</button><button class="btn" id="zRes" aria-label="Show resources on the map" style="font-size:13px">Res</button></div>
-<div class="ctx" id="ctx" hidden></div>
-<div class="hint" id="hint" hidden></div>
-<div class="toast" id="toast" hidden></div>
-<div class="legend" id="legend"></div>
-</div>
-<aside class="side" aria-label="Details">
+<div class="hud tl"><div class="t"><b id="gWhen"></b><span id="gGoal"></span></div><button class="btn" id="crownBtn" hidden></button></div>
+<div class="hud tr stat" id="stats"></div>
+<nav class="rail" aria-label="Kingdom">
+<button class="btn tb" data-pop="treasury" aria-label="Treasury"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6.5" rx="7" ry="3"/><path d="M5 6.5v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5M5 11.5v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/></svg><span>Treasury</span></button>
+<button class="btn tb" data-pop="market" aria-label="Market"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v17M7 20h10M4 7h16M4 7l-3 6h6zM20 7l-3 6h6z"/></svg><span>Market</span></button>
+<button class="btn tb" data-pop="diplo" aria-label="Diplomacy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h12l-2.5 4L17 12H5"/></svg><span>Diplomacy</span></button>
+<button class="btn tb" data-pop="intel" aria-label="Spies"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Spies</span></button>
+<button class="btn tb" data-pop="reform" aria-label="Tech tree"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5c3-1 6-1 9 1 3-2 6-2 9-1v14c-3-1-6-1-9 1-3-2-6-2-9-1zM12 6v14"/></svg><span>Tech tree</span></button>
+<button class="btn tb" data-pop="alerts" aria-label="Threats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg><span>Threats</span></button>
+<button class="btn tb" data-pop="log" aria-label="Chronicle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4"/></svg><span>Chronicle</span></button>
+<button class="btn tb" data-pop="menu" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Menu</span></button>
+</nav>
+<div class="pop" id="pop" hidden></div>
+<button class="btn" id="sideTog" aria-label="Show or hide the details panel"><span>Details</span></button>
+<aside class="side" id="side" aria-label="Details">
 <div class="box" id="info"></div>
 <div class="box" id="kingInfo"></div>
 <div class="box" id="powInfo"></div>
-<div class="box"><h4>Latest news</h4><div class="log" id="recent"></div></div>
+<div class="box" id="newsBox"><h4>Latest news</h4><div class="log" id="recent"></div></div>
 </aside>
+<div class="zoom"><button class="btn" id="zIn" aria-label="Zoom in">+</button><button class="btn" id="zOut" aria-label="Zoom out">&minus;</button><button class="btn" id="zFit" aria-label="Show whole map" style="font-size:14px">Fit</button><button class="btn" id="zRes" aria-label="Show resources on the map" style="font-size:13px">Res</button></div>
+<button class="btn pri" id="endBtn">End season</button>
+<div class="legend shut" id="legend"></div>
+<div class="ctx" id="ctx" hidden></div>
+<div class="hint" id="hint" hidden></div>
+<div class="toast" id="toast" hidden></div>
 </div>
 </div>
 

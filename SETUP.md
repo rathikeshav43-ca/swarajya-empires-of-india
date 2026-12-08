@@ -55,3 +55,6 @@ Players can delete their profile and saves from **Profile → Delete my data**.
 - **The code is public.** Anyone can download this repository and play offline without limits. Premium is a convenience (cloud saves, play anywhere, supporting the game), not a lock. If that matters, make the repository private and host elsewhere.
 - **Parent consent** uses a separate Google account. A determined child could use a second account of their own. Have a lawyer confirm this meets the DPDP Rules' "verifiable consent" standard, or switch to a stronger method (e.g. DigiLocker-based) before a wide launch.
 - **The daily limit** is enforced by the database rules for signed-in play.
+
+## December 2026 rules update (optional but recommended)
+`firestore.rules` now also checks that each save is named after a map (short lowercase id) and that its season number is a whole number. Paste the new file into Firebase console → Firestore Database → Rules and press Publish. Nothing else in Firebase needs changing for the new maps, sides, market or tutorial.

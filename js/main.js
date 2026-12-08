@@ -34,6 +34,7 @@ function enterGame() {
   initEconomy(); S.allies = S.allies || {}; S.battleQ = S.battleQ || []; if (S.gc === undefined) S.gc = false; if (S.cfg.anim === undefined) S.cfg.anim = true;
   MODE = null; SUB = null; POP = null; PEND = []; TECHSEL = null;
   $('#home').hidden = true; $('#game').hidden = false; scrollTo(0, 0); document.title = SC.title;
+  { let pref = null; try { pref = localStorage.getItem('swarajya-side'); } catch (e) { } $('#game').classList.toggle('sideshut', matchMedia('(max-width:700px)').matches || pref === '0'); }
   drawStatic(); fitView(); if (matchMedia('(max-width:700px)').matches) { const m = mine(); if (m.length) { const xs = m.map(k => F[k].x), ys = m.map(k => F[k].y); zoomAt(1 / 1.8, xs.reduce((a, b) => a + b) / xs.length, ys.reduce((a, b) => a + b) / ys.length); centreOn(m[0]); } } planMoves(); render(); save();
 }
 function goHome() { if (TUT) tutEnd(false); closeM(); POP = null; $('#game').hidden = true; $('#home').hidden = false; document.title = 'Swarajya: Empires of India'; home(); scrollTo(0, 0); }
@@ -67,7 +68,7 @@ function crown() {
 /* ---------- wiring ---------- */
 $('#endBtn').onclick = nextSeason;
 $('#crownBtn').onclick = crown;
-$$('[data-pop]').forEach(b => b.onclick = e => { e.stopPropagation(); POP = POP === b.dataset.pop ? null : b.dataset.pop; render(); });
+$$('[data-pop]').forEach(b => b.onclick = e => { e.stopPropagation(); POP = POP === b.dataset.pop ? null : b.dataset.pop; if (POP && matchMedia('(max-width:700px)').matches) { $('#game').classList.add('sideshut'); S.sel = null; SUB = null; } render(); });
 document.addEventListener('click', e => { if (!S || $('#game').hidden) return; if (POP && !e.target.closest('#pop') && !e.target.closest('#modal') && !e.target.closest('[data-pop]') && !e.target.closest('#tutCard')) { POP = null; render(); } });
 $('#map').addEventListener('click', e => { if (DRAG || !S || e.target.closest('.node')) return; if (S.sel || MODE) { S.sel = null; MODE = null; SUB = null; render(); } });
 document.addEventListener('keydown', e => { if (!S || $('#game').hidden || !$('#modal').hidden) return; if (e.key === 'Escape') { if (POP) POP = null; else if (MODE) MODE = null; else { S.sel = null; SUB = null; } render(); } if (e.key === 'Enter' && e.ctrlKey) nextSeason(); });

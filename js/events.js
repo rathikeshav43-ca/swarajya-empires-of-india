@@ -60,7 +60,7 @@ const EVENTS = [
     { l: 'Pay tribute', d: '−60 hon, {M} anger −25', f: () => { S.gold = Math.max(0, S.gold - 60); S.anger.M = Math.max(0, S.anger.M - 25); return 'The enemy camp is quieter, for now.'; } },
     { l: 'Refuse proudly', d: '+6 loyalty, {M} anger +8', f: () => { lo(6); anger('M', 8); return 'Your soldiers cheer. The envoy leaves in a fury.'; } }] },
   { k: 'dip', title: 'Intrigue at the {A} court', cond: () => alive('A'), text: 'Nobles quarrel at court, and its garrisons are unpaid.', ch: [
-    { l: 'Strike while they are weak', d: '{A} garrisons −25%, {A} anger +10', f: () => { Object.values(S.nodes).forEach(n => { if (n.o === 'A') n.g = Math.round(n.g * .75); }); anger('A', 10); return 'Your agents spread gold and rumours. Garrisons thin out.'; } },
+    { l: 'Strike while they are weak', d: '{A} garrisons −25% (up to 20 men each), {A} anger +10', f: () => { Object.values(S.nodes).forEach(n => { if (n.o === 'A') cutG(n, .25, 2, 20); }); anger('A', 10); return 'Your agents spread gold and rumours. Garrisons thin out.'; } },
     { l: 'Offer friendship to one faction', d: '{A} anger −20', f: () => { S.anger.A = Math.max(0, S.anger.A - 20); if (RIV.A) anger(RIV.A, 5); return 'A grateful noble promises peace on your border.'; } }] },
   { k: 'mil', title: '{D} raiders on the coast', cond: () => SC.seaPower && alive(SC.seaPower) && S.anger[SC.seaPower] >= 40 && mine().some(k => F[k].coast), text: 'Enemy ships are seizing fishing boats and cargoes.', ch: [
     { l: 'Pay them off', d: '−30 hon, {D} anger −10', f: () => { S.gold = Math.max(0, S.gold - 30); S.anger[SC.seaPower] = Math.max(0, S.anger[SC.seaPower] - 10); return 'The raids stop, for now.'; } },

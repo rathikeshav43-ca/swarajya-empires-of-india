@@ -26,8 +26,11 @@ service cloud.firestore {
 
       match /saves/{scenario} {
         allow read, delete: if isMe(uid);
-        allow write: if isMe(uid) && request.resource.data.keys().hasOnly(['state', 'turn', 'at'])
-          && request.resource.data.state is string && request.resource.data.state.size() < 800000;
+        // one save per map: the document id is the map id (for example marathas or world1750)
+        allow write: if isMe(uid) && scenario.matches('^[a-z0-9]{3,24}$')
+          && request.resource.data.keys().hasOnly(['state', 'turn', 'at'])
+          && request.resource.data.state is string && request.resource.data.state.size() < 800000
+          && request.resource.data.turn is int;
       }
     }
     // payment records are written only by the server

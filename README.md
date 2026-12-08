@@ -131,3 +131,9 @@ Ideas for next maps: the Delhi Sultanate, Vijayanagara, the Ahoms, Ranjit Singh'
 - **Play as any power:** every map offers each rival with a capital as a playable side, with its own ruler, opening, goal and a "What really happened" note on the end screen (`js/perspective.js`).
 - **Rival powers act on their own:** they expand into chiefs' lands, fight and make peace with each other, and form pacts against a dominant power (`js/rivals.js`). The Diplomacy panel lists their wars and pacts.
 - **Legal pages:** `legal/privacy.html`, `terms.html`, `refund.html`, `contact.html`, linked from the home page, the profile form and the premium offer. Fill in the highlighted placeholders before going live.
+
+## v5: edge layout, locked tutorial, balance and caps
+- **Layout:** the map fills the screen. Date and goal top left, resources top right, the menu rail on the left (a bottom bar on phones), a Details panel on the right whose sections fold one at a time (a slide-up sheet on phones), the key bottom left, zoom and End season bottom right. Menus open as drawers with collapsible sections. Maps sit in a framed border.
+- **Tutorial:** 41 steps covering resources, producer buildings, fort close-ups, the Res view, the Details panel, the market, rival wars and the game types. While it runs, only the highlighted control works.
+- **Balance:** `tools/bots.js` (passive, aggressive and smart bots) and `tools/balance.py` run every map, difficulty and game type; latest results in `tools/balance-latest.txt`. Strong neighbours now pressure weak passive players on higher difficulties after a grace period.
+- **Capped losses:** spy sabotage, bombardment, siege starvation, unrest and hunger take a percentage of a force but never more than a fixed number of men.
