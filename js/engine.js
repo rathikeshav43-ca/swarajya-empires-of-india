@@ -86,7 +86,7 @@ function mk(f, n, at) { const u = Z(); for (const [k, v] of Object.entries(MIX[f
 let S = null, VIS = {};
 const SAVE = 'swarajya-engine-v3-';
 function hasSave(id) { try { const s = JSON.parse(localStorage.getItem(SAVE + id)); return !!(s && !s.over); } catch (e) { return false; } }
-function save() { try { localStorage.setItem(SAVE + S.sc, JSON.stringify(S)); } catch (e) { } }
+function save() { try { localStorage.setItem(SAVE + S.sc, JSON.stringify(S)); } catch (e) { } if (typeof Account !== 'undefined') Account.queueSave(); }
 function load(id) { try { return JSON.parse(localStorage.getItem(SAVE + id)); } catch (e) { return null; } }
 function wipe(id) { try { localStorage.removeItem(SAVE + id); } catch (e) { } }
 

@@ -40,6 +40,15 @@ Places and powers are historical; the campaign itself is open, so your choices w
 - **Tech tree:** 19 techs in five branches (Military, Economy, Administration, Intelligence, Navy), three tiers each.
 - **A ruler's dilemmas:** justice, social, economic, military and diplomatic events with lasting trade-offs (loans, land grants, debasing the coinage...).
 
+## Accounts and premium
+
+- **Sign in with Google**, then create a short profile: ruler name, emblem, favourite realm and age band. Players under 18 need a parent or guardian to confirm with their own Google account before anything is saved.
+- **Cloud saves:** campaigns follow you across devices; existing browser saves upload on first sign-in.
+- **Free plan:** one new campaign a day on any map (continuing is always allowed), with non-personalised ads once ads are configured.
+- **Premium:** ₹9 for a year via Razorpay, verified by a server function. Unlimited campaigns, no ads.
+- Accounts switch on only on the hosts listed in `js/config.js`; anywhere else the game runs locally. Test the whole flow without Firebase by adding `?mock=1` to a localhost URL.
+- One-time setup steps are in **[SETUP.md](SETUP.md)**.
+
 ## Play it
 
 - **Online:** enable GitHub Pages for this repository (see below) and open the Pages URL.
@@ -71,11 +80,17 @@ js/events.js            random events and dilemmas
 js/battle.js            animated battle scenes
 js/ui.js                map rendering, pan and zoom, command cards, menus, dialogs
 js/tutorial.js          guided first-season tutorial
+js/config.js            Firebase config, price, ad settings
+js/account.js           sign-in, profile, consent, daily limit, premium, cloud saves, ads
+js/backend-firebase.js  Firebase implementation (loaded only on the live site)
+js/backend-mock.js      stand-in backend for testing (?mock=1)
 js/main.js              home screen, campaign setup, season flow, victory and defeat
 js/scenarios/*.js       one file per map
 manifest.webmanifest    installable app metadata
 sw.js                   offline cache
 icons/                  app icons
+firestore.rules         database security rules
+functions/              server functions: Razorpay order and payment verification
 ```
 
 ## Adding a scenario

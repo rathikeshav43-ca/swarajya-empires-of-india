@@ -10,7 +10,8 @@ function miniMap(sc) {
   ${Object.entries(N).map(([k, n]) => `<circle cx="${n.x}" cy="${n.y}" r="${init[k][0] === 'S' ? 16 : 11}" fill="${col(init[k][0])}" stroke="#0c120e" stroke-width="3"/>`).join('')}</svg>`;
 }
 function home() {
-  $('#scens').innerHTML = Object.values(SCEN).map(sc => `<div class="scard">${miniMap(sc)}<div class="b"><span class="era">${sc.era}</span><h3>${sc.title}</h3><p>${sc.blurb}</p><p class="inc" style="flex:0">Powers: ${Object.entries(sc.fac).filter(([k]) => k !== 'S').map(([, v]) => v[0]).join(', ')}.</p><div class="row"><button class="btn pri" data-new="${sc.id}">New campaign</button>${hasSave(sc.id) ? `<button class="btn" data-cont="${sc.id}">Continue</button>` : ''}</div></div></div>`).join('');
+  const fav = typeof Account !== 'undefined' && Account.profile ? Account.profile.realm : null;
+  $('#scens').innerHTML = Object.values(SCEN).sort((a, b) => (b.id === fav) - (a.id === fav)).map(sc => `<div class="scard">${miniMap(sc)}<div class="b"><span class="era">${sc.era}</span><h3>${sc.title}</h3><p>${sc.blurb}</p><p class="inc" style="flex:0">Powers: ${Object.entries(sc.fac).filter(([k]) => k !== 'S').map(([, v]) => v[0]).join(', ')}.</p><div class="row"><button class="btn pri" data-new="${sc.id}">New campaign</button>${hasSave(sc.id) ? `<button class="btn" data-cont="${sc.id}">Continue</button>` : ''}</div></div></div>`).join('');
   $$('[data-new]').forEach(b => b.onclick = () => setupDialog(b.dataset.new));
   $$('[data-cont]').forEach(b => b.onclick = () => { const s = load(b.dataset.cont); if (!s) return; loadScenario(s.sc); S = s; enterGame(); });
 }
@@ -20,8 +21,9 @@ function setupDialog(id) {
   <p class="inc">Difficulty</p><div class="opt">${DIFF.map((d, i) => `<label><input type="radio" name="diff" value="${i}" ${i === 1 ? 'checked' : ''}><span><b>${d.n}</b><small>${d.d}</small></span></label>`).join('')}</div>
   <p class="inc">Campaign mode</p><div class="opt">${Object.entries(MODES).map(([k, m]) => `<label><input type="radio" name="mode" value="${k}" ${k === 'conquest' ? 'checked' : ''}><span><b>${m.n}</b><small>${m.d}${k === 'conquest' ? ` Goal here: ${sc.goal.forts} forts including ${sc.goal.keys.map(x => sc.nodes[x].n).join(' and ')}.` : ''}</small>${k === 'limited' ? ' <select id="lim"><option>30</option><option selected>40</option><option>60</option><option>80</option></select> seasons' : k === 'score' ? ' target <select id="tgt"><option>1000</option><option selected>1500</option><option>2500</option></select>' : ''}</span></label>`).join('')}</div>
   <div class="opt"><label><input type="checkbox" id="tutOn" ${tutDone() ? '' : 'checked'}><span><b>Start with the tutorial</b><small>A guided first season that shows every feature as you use it. You can skip it at any point.</small></span></label></div>
+  ${Account.freeUser() ? '<p class="inc" style="color:var(--saf2)">Free plan: this uses today\u2019s one new campaign.</p>' : ''}
   ${warn ? '<p class="inc" style="color:var(--red)">This replaces your saved campaign on this map.</p>' : ''}`,
-    [['Begin', () => { const cfg = { diff: +document.querySelector('[name=diff]:checked').value, mode: document.querySelector('[name=mode]:checked').value, limit: +$('#lim').value, target: +$('#tgt').value }; const tut = $('#tutOn').checked; closeM(); wipe(id); newState(id, cfg); enterGame(); if (tut) tutStart(); else howTo(); }, 'pri'], ['Cancel', closeM]]);
+    [['Begin', async () => { const cfg = { diff: +document.querySelector('[name=diff]:checked').value, mode: document.querySelector('[name=mode]:checked').value, limit: +$('#lim').value, target: +$('#tgt').value }; const tut = $('#tutOn').checked; if (!(await Account.gateNewCampaign())) return; closeM(); wipe(id); newState(id, cfg); enterGame(); if (tut) tutStart(); else howTo(); }, 'pri'], ['Cancel', closeM]]);
 }
 function enterGame() {
   S.allies = S.allies || {}; S.battleQ = S.battleQ || []; if (S.gc === undefined) S.gc = false; if (S.cfg.anim === undefined) S.cfg.anim = true;
@@ -33,7 +35,7 @@ function goHome() { if (TUT) tutEnd(false); closeM(); POP = null; $('#game').hid
 function nextSeason() {
   if (S.over) return; POP = null; MODE = null; SUB = null;
   const k = endTurn(); render(); save(); toast(k);
-  playQueuedBattles().then(() => { render(); if (checkEnd()) return; if (S.turn > 2 && Math.random() < .5) randomEvent(); });
+  playQueuedBattles().then(() => Account.maybeAd(S.turn)).then(() => { render(); if (checkEnd()) return; if (S.turn > 2 && Math.random() < .5) randomEvent(); });
 }
 function randomEvent() {
   const ev = pick(eventPool());
@@ -67,4 +69,5 @@ document.addEventListener('keydown', e => { if (!S || $('#game').hidden || !$('#
 addEventListener('resize', () => { if (S && !$('#game').hidden) placeCtx(); });
 initPanZoom();
 home();
+Account.init();
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) { try { navigator.serviceWorker.register('sw.js').catch(() => { }); } catch (e) { } }

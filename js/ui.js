@@ -248,7 +248,7 @@ function renderPop() {
   else if (POP === 'menu') {
     t = 'Menu';
     h = `<p class="inc">${SC.title} · ${DIFF[S.cfg.diff].n} · ${MODES[S.cfg.mode].n}${S.cfg.mode === 'limited' ? ` (${S.cfg.limit} seasons)` : S.cfg.mode === 'score' ? ` (target ${S.cfg.target})` : ''}. Saved automatically in this browser.</p>
-    <div class="mbtns"><button class="btn" data-m="anim">Battle scenes: ${S.cfg.anim === false ? 'off' : 'on'}</button><button class="btn" data-m="tut">Replay tutorial</button><button class="btn" data-m="how">How to play</button><button class="btn" data-m="home">Main menu</button><button class="btn" data-m="restart">Restart this campaign</button></div>`;
+    ${Account.cloud() && Account.profile ? `<div class="dr"><span style="display:flex;gap:8px;align-items:center">${emblemSvg(Account.profile.emblem, 32)}<span><b>${esc(Account.profile.name)}</b><br><small>${Account.premium() ? 'Premium' : 'Free plan'}</small></span></span><button class="btn sm" data-m="me">Profile</button></div>` : ''}<div class="mbtns"><button class="btn" data-m="anim">Battle scenes: ${S.cfg.anim === false ? 'off' : 'on'}</button><button class="btn" data-m="tut">Replay tutorial</button><button class="btn" data-m="how">How to play</button><button class="btn" data-m="home">Main menu</button><button class="btn" data-m="restart">Restart this campaign</button></div>`;
   }
   p.classList.toggle('wide', POP === 'reform');
   p.innerHTML = `<div class="ph"><b>${t}</b><button class="x" data-pc aria-label="Close">×</button></div>${h}`; p.hidden = false;
@@ -261,7 +261,7 @@ function renderPop() {
   on('[data-go]', b => { POP = null; S.sel = b.dataset.go; centreOn(b.dataset.go); });
   on('[data-ts]', b => { TECHSEL = b.dataset.ts; });
   on('[data-r]', b => { const x = REF.find(z => z.k === b.dataset.r); S.gold -= x.c; S.ref.cur = x.k; S.ref.left = x.t; log(`Research begun: ${x.n}.`); });
-  p.querySelectorAll('[data-m]').forEach(b => b.onclick = e => { e.stopPropagation(); POP = null; const m = b.dataset.m; if (m === 'anim') { S.cfg.anim = S.cfg.anim === false; POP = 'menu'; render(); save(); return; } if (m === 'how') howTo(); if (m === 'tut') { render(); tutStart(); return; } if (m === 'home') goHome(); if (m === 'restart') setupDialog(S.sc); });
+  p.querySelectorAll('[data-m]').forEach(b => b.onclick = e => { e.stopPropagation(); POP = null; const m = b.dataset.m; if (m === 'me') { Account.menu(); return; } if (m === 'anim') { S.cfg.anim = S.cfg.anim === false; POP = 'menu'; render(); save(); return; } if (m === 'how') howTo(); if (m === 'tut') { render(); tutStart(); return; } if (m === 'home') goHome(); if (m === 'restart') setupDialog(S.sc); });
 }
 function centreOn(id) { const f = F[id]; VB.x = f.x - VB.w / 2; VB.y = f.y - VB.h / 2; clampView(); setView(); }
 

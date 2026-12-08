@@ -76,7 +76,7 @@ function tutAdvance() {
   render(); save(); tutDraw();
 }
 function tutEnd(finished) {
-  clearInterval(tutStart.iv); TUT = null; tutMarkDone();
+  clearInterval(tutStart.iv); TUT = null; tutMarkDone(); if (typeof Account !== 'undefined' && Account.profile && !Account.profile.tutorialDone) { Account.profile.tutorialDone = true; Account.be.updateProfile({ tutorialDone: true }).catch(() => { }); }
   const r = $('#tutRing'), c = $('#tutCard'), hn = $('#hint'); if (hn) hn.style.visibility = ''; if (r) r.hidden = true; if (c) c.hidden = true;
   if (!finished) log('Tutorial skipped. Menu → Replay tutorial brings it back.');
   if (S && !$('#game').hidden) { render(); save(); }
