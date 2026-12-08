@@ -81,3 +81,26 @@ SCEN.marathas.res = {
   chakan: { horses: 2 }, shivneri: { stone: 2 }, salher: { iron: 1 }, aurangabad: { horses: 4, iron: 1 }, bijapur: { horses: 3, iron: 2 },
   surat: { saltpetre: 3 }, mumbai: { saltpetre: 2, iron: 1 }, janjira: { wood: 2 }, wai: { horses: 1 }, pune: {}, kondana: { stone: 1 }, purandar: { stone: 1 }
 };
+/* what really happened, and how each other side plays (see perspective.js) */
+Object.assign(SCEN.marathas, {
+  region: 'the Deccan', naval: ['D'],
+  hist: 'Shivaji took Torna in 1646, killed Afzal Khan at Pratapgad in 1659 and raided Surat in 1664. He gave up 23 forts in the Treaty of Purandar (1665), escaped from Agra, won them back, and was crowned Chhatrapati at Raigad in 1674. He died in 1680 holding about 300 forts.',
+  persp: {
+    A: { title: 'Bijapur: The Adilshahi Crown', ruler: 'Sultan', units: { inf: 'Deccani foot', cav: 'Deccani horse' },
+      intro: 'From the city of the Gol Gumbaz you rule the southern Deccan. A rebel stirs in the western hills and Mughal armies wait to the north. Keep the sultanate whole.',
+      goal: { forts: 15, keys: ['bijapur', 'aurangabad'], crown: 'Restore the sultanate', win: 'Master of the Deccan' },
+      hist: 'The Adilshahi sultanate sent Afzal Khan against Shivaji in 1659 and lost him at Pratapgad. Worn down by Maratha raids and Mughal wars, Bijapur fell to Aurangzeb in 1686 after a long siege, and the sultanate ended.' },
+    M: { title: 'Mughals: The Deccan Campaign', ruler: 'Viceroy', units: { inf: 'Mughal foot', cav: 'Mughal horse', gun: 'Imperial artillery' },
+      intro: 'As the emperor’s viceroy in the Deccan you hold Aurangabad and the northern forts. Bring Bijapur and the hill rebels to heel.',
+      goal: { forts: 16, keys: ['bijapur', 'raigad'], crown: 'Report victory to the emperor', win: 'Conqueror of the Deccan' },
+      hist: 'Shaista Khan and Jai Singh led Mughal armies against Shivaji; Jai Singh forced the Treaty of Purandar in 1665. Aurangzeb came south himself in 1681 and took Bijapur (1686) and Golconda (1687), but never crushed the Marathas. He died at Ahmednagar in 1707.' },
+    D: { title: 'Siddis: Lords of Janjira', ruler: 'Siddi admiral', units: { inf: 'Siddi marines', arc: 'Siddi archers' },
+      intro: 'Your island fortress has never fallen. Rule the Konkan coast from the sea.',
+      goal: { forts: 8, keys: ['janjira', 'raigad'], crown: 'Claim the Konkan', win: 'Admiral of the western sea' },
+      hist: 'Janjira was never captured. The Siddis, of African descent, served Bijapur and then the Mughals as admirals and held out against Shivaji and Sambhaji, who built the sea fort Padmadurg nearby to challenge them.' },
+    E: { title: 'English Company: Bombay', ruler: 'President', units: { inf: 'Company sepoys', gun: 'Company guns' },
+      intro: 'Bombay is a small island, newly in English hands. Trade, fortify and grow.',
+      goal: { forts: 7, keys: ['mumbai', 'surat'], crown: 'Make Bombay the capital of the west', win: 'Masters of the western coast' },
+      hist: 'Bombay passed from Portugal to England in 1661 and to the East India Company in 1668. The English mostly traded and kept out of the Maratha–Mughal wars; their power in India grew only in the 1700s.' }
+  }
+});

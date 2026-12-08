@@ -100,5 +100,6 @@ const TR = (() => {
     }).join('');
     return { base: base.join(''), img: cc.toDataURL('image/png'), overlay: overlay.join(''), glyph };
   }
-  return { get(SC) { if (!SC._relief) { try { SC._relief = build(SC); } catch (e) { console.warn('relief failed', e); SC._relief = null; } } return SC._relief; } };
+  const cache = new Map(); // keyed by the map art, so every perspective of a map shares one relief
+  return { get(SC) { if (!cache.has(SC.bg)) { try { cache.set(SC.bg, build(SC)); } catch (e) { console.warn('relief failed', e); cache.set(SC.bg, null); } } return cache.get(SC.bg); } };
 })();

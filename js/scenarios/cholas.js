@@ -84,3 +84,22 @@ SCEN.cholas.res = {
   mantai: { saltpetre: 1 }, anuradhapura: { stone: 2 }, polonnaruwa: { iron: 1 }, nicobar: { wood: 2 }, pegu: { wood: 3, iron: 1 },
   tambralinga: { iron: 2 }, kedah: { iron: 2, saltpetre: 1 }, pannai: { wood: 2 }, palembang: { saltpetre: 2, horses: 1 }
 };
+/* what really happened, and how each other side plays (see perspective.js) */
+Object.assign(SCEN.cholas, {
+  region: 'the south and the eastern sea', naval: ['D'],
+  hist: 'Rajendra Chola I ruled from 1014. His armies reached the Ganges, he conquered all of Lanka, and in 1025 his fleet raided Srivijaya, sacking Kadaram and other ports. The Cholas stayed the leading power of the south for two centuries.',
+  persp: {
+    A: { title: 'Pandyas: Throne of Madurai', ruler: 'Pandya king', units: { inf: 'Maravar foot', arc: 'Pandya archers' },
+      intro: 'The Cholas hold the south in their grip. Gather your strength and win back the old glory of Madurai.',
+      goal: { forts: 12, keys: ['madurai', 'thanjavur'], crown: 'Restore the Pandya throne', win: 'Lord of the south' },
+      hist: 'The Pandyas lived under Chola rule for much of the 11th and 12th centuries, but rose again in the 13th century under Jatavarman Sundara Pandya and became the leading power of the south.' },
+    M: { title: 'Chalukyas of Kalyani', ruler: 'Chalukya king', units: { inf: 'Karnata foot', cav: 'Chalukya horse' },
+      intro: 'The Cholas push north across the Tungabhadra. Defend the Deccan and turn the tide.',
+      goal: { forts: 13, keys: ['kalyani', 'thanjavur'], crown: 'Humble the Cholas', win: 'Emperor of the Deccan' },
+      hist: 'The Western Chalukyas fought the Cholas for a century over Vengi and the Raichur doab. Battles were won and lost on both sides, and neither empire destroyed the other.' },
+    D: { title: 'Srivijaya: Lords of the Straits', ruler: 'Maharaja', units: { inf: 'Malay infantry', arc: 'Malay archers' },
+      intro: 'Your ports control the Strait of Malacca and the spice trade. Guard the sea lanes against the Cholas.',
+      goal: { forts: 10, keys: ['palembang', 'nagapattinam'], crown: 'Rule the eastern sea', win: 'Master of the Straits' },
+      hist: 'The Chola raid of 1025 sacked Srivijaya’s ports and captured its king. Srivijaya survived but never fully recovered, and its power faded over the next two centuries.' }
+  }
+});

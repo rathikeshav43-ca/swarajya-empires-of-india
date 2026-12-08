@@ -76,3 +76,18 @@ SCEN.mewar.res = {
   chittor: { stone: 3, iron: 1 }, mandalgarh: { stone: 2 }, bundi: { saltpetre: 2 }, deogarh: { iron: 1 }, sirohi: { iron: 2 },
   idar: { stone: 2 }, dungarpur: { wood: 3 }, banswara: { wood: 3 }, ahmedabad: { saltpetre: 3, horses: 2 }
 };
+/* what really happened, and how each other side plays (see perspective.js) */
+Object.assign(SCEN.mewar, {
+  region: 'Rajputana',
+  hist: 'Maharana Pratap fought the Mughal army at Haldighati in 1576. The battle was lost but Pratap escaped, and from his hill capital at Chavand he won back most of Mewar before his death in 1597. Chittor itself stayed in Mughal hands.',
+  persp: {
+    A: { title: 'Amber: The Kachwaha Rajas', ruler: 'Raja', units: { inf: 'Kachwaha foot', cav: 'Kachwaha horse' },
+      intro: 'Bound to the emperor by marriage, Amber rises. Grow in imperial service, or strike out on your own.',
+      goal: { forts: 12, keys: ['amber', 'kumbhalgarh'], crown: 'Raise Amber above all Rajputana', win: 'First of the Rajputs' },
+      hist: 'Raja Man Singh of Amber commanded the Mughal army at Haldighati in 1576 and became one of Akbar’s greatest generals. Amber grew rich in imperial service; Jaipur was founded nearby in 1727.' },
+    M: { title: 'Mughals: Akbar in Rajputana', ruler: 'Emperor', units: { inf: 'Mughal foot', cav: 'Mughal horse', gun: 'Imperial artillery' },
+      intro: 'Chittor is yours. Only Mewar refuses to submit. Bring the Rana to court, by war or by alliance.',
+      goal: { forts: 15, keys: ['kumbhalgarh', 'gogunda'], crown: 'Receive the submission of Rajputana', win: 'Emperor of Rajputana' },
+      hist: 'Akbar took Chittor in 1568 after a long siege and won over most Rajput kings by alliance. Mewar never submitted in his lifetime; peace came only in 1615, when Amar Singh made a treaty with Jahangir.' }
+  }
+});
