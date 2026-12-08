@@ -16,6 +16,7 @@ Places and powers are historical; the campaign itself is open, so your choices w
 
 ## How it plays
 
+- **Tutorial:** new players start with a guided first season that highlights each feature as they use it: forts, recruiting, building, governing, the tech tree, diplomacy, spies, attacking and sabotage. It can be skipped at any step and replayed from the Menu.
 - **Setup:** four difficulty levels (Easy, Normal, Hard, Brutal) and four modes: *Conquest* (reach the map's goal), *Limited seasons* (best score after N seasons), *Score race* and *Endless*.
 - **Map:** forts linked by roads and sea lanes. Drag to pan; pinch, scroll or use + and − to zoom. Tap a fort and its command card opens beside it (a bottom sheet on phones).
 - **Units:** infantry, archers, cavalry, war elephants and cannon, each with different field, assault and defence strength. Each map renames them (Mavle infantry, Bhil archers, Kaikkolar infantry...).
@@ -66,6 +67,7 @@ css/style.css           all styles, including phone layout
 js/engine.js            rules: state, units, combat, economy, AI, spies, diplomacy, tech
 js/events.js            random events and dilemmas
 js/ui.js                map rendering, pan and zoom, command cards, menus, dialogs
+js/tutorial.js          guided first-season tutorial
 js/main.js              home screen, campaign setup, season flow, victory and defeat
 js/scenarios/*.js       one file per map
 manifest.webmanifest    installable app metadata
