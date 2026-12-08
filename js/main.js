@@ -37,7 +37,7 @@ function enterGame() {
   { let pref = null; try { pref = localStorage.getItem('swarajya-side'); } catch (e) { } $('#game').classList.toggle('sideshut', matchMedia('(max-width:700px)').matches || pref === '0'); }
   drawStatic(); fitView(); if (matchMedia('(max-width:700px)').matches) { const m = mine(); if (m.length) { const xs = m.map(k => F[k].x), ys = m.map(k => F[k].y); zoomAt(1 / 1.8, xs.reduce((a, b) => a + b) / xs.length, ys.reduce((a, b) => a + b) / ys.length); centreOn(m[0]); } } planMoves(); render(); save();
 }
-function goHome() { if (TUT) tutEnd(false); closeM(); POP = null; $('#game').hidden = true; $('#home').hidden = false; document.title = 'Shasan: Age of Empires'; home(); scrollTo(0, 0); }
+function goHome() { if (TUT) tutEnd(false); closeM(); POP = null; $('#game').hidden = true; $('#home').hidden = false; document.title = 'Shasan: Rise of Empires'; home(); scrollTo(0, 0); }
 function nextSeason() {
   if (S.over) return; POP = null; MODE = null; SUB = null;
   const k = endTurn(); render(); save(); toast(k);
