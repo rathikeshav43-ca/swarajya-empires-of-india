@@ -58,3 +58,11 @@ Players can delete their profile and saves from **Profile → Delete my data**.
 
 ## December 2026 rules update (optional but recommended)
 `firestore.rules` now also checks that each save is named after a map (short lowercase id) and that its season number is a whole number. Paste the new file into Firebase console → Firestore Database → Rules and press Publish. Nothing else in Firebase needs changing for the new maps, sides, market or tutorial.
+
+## Online play (rooms)
+Online games use the same Firebase project: no new services or keys.
+1. **Rules:** paste the updated `firestore.rules` into Firestore Database → Rules and press Publish. They add the `rooms` collection: anyone signed in can open a room by its code, only adults can create or join random-player rooms, only members can read a game's state, and messages must be one of the preset phrases.
+2. **Clean-up of old rooms:** in Google Cloud console → Firestore → TTL policies, add a policy on collection group `rooms`, field `expireAt`. Rooms then delete themselves 14 days after they are created. (The state and message sub-collections of a deleted room can be removed with the same TTL policy on collection groups `state` and `msgs` if you add an `expireAt` there later; they are small.)
+3. **Indexes:** none needed. If the browser console ever shows a Firestore link asking for an index, open it and press Create.
+4. **Cost:** a live 4-player game writes roughly one document per turn plus one presence update per player every 15 seconds: a few hundred writes per game, well inside the free quota for small numbers of games.
+5. **Testing without Firebase:** open two tabs with `?mock=1&u=alice` and `?mock=1&u=bob` on the local server, sign in on both, and play against yourself.

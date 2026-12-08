@@ -46,6 +46,10 @@
 <p>Shasan means rule. Build an empire from the forts of the Deccan to the whole world. Take forts, raise regiments of infantry, archers, cavalry, elephants and cannon, send spies, sign treaties, and keep your people loyal while rival empires march against you.</p>
 </div>
 </section>
+<section class="band online">
+<div><h2>Play online</h2><p class="mute">Create a room for friends, join with a code, or play random opponents (18+). Turns go one after another, live or at your own pace; if a player leaves, a bot takes their seat.</p></div>
+<button class="btn pri" id="mpBtn">Play online</button>
+</section>
 <section class="band">
 <h2>Choose a campaign</h2>
 <p class="mute">Each campaign is a different map with its own powers. One saved campaign per map: kept in your account when you are signed in, so it follows you to any device.</p>
@@ -89,6 +93,8 @@
 <div class="ctx" id="ctx" hidden></div>
 <div class="hint" id="hint" hidden></div>
 <div class="toast" id="toast" hidden></div>
+<div class="mpbar" id="mpBar"></div>
+<div class="mpmsgs" id="mpMsgs" aria-live="polite"></div>
 </div>
 </div>
 
@@ -111,6 +117,8 @@
 <script src="js/battle.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/tutorial.js"></script>
+<script src="js/bots.js"></script>
+<script src="js/mp.js"></script>
 <script src="js/backend-mock.js"></script>
 <script src="js/account.js"></script>
 <script src="js/main.js"></script>

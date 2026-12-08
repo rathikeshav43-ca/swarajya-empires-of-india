@@ -41,7 +41,9 @@ function loadScenario(id, as) {
   UN.forEach(u => { u.n = (SC.units && SC.units[u.k]) || u.base; });
   REF.forEach(t => { t.n = (SC.techNames && SC.techNames[t.k]) || t.base; });
 }
-const powers = () => POWKEYS.filter(f => f === 'L' || FAC[f]);
+let MPH = new Set(); // multiplayer: the other human players' letters in the current view (empty in single player)
+const powers = () => POWKEYS.filter(f => (f === 'L' || FAC[f]) && !MPH.has(f));
+const LP = () => (SC.landPowers || []).filter(f => !MPH.has(f));
 const alive = f => f === 'L' || (FAC[f] && !S.dead[f]);
 const isSea = (a, b) => SEAEDGE.has(a + '|' + b);
 const fmt = s => String(s).replace(/\{(A|M|D|E|L|ruler)\}/g, (m, k) => k === 'ruler' ? SC.ruler : k === 'L' ? FAC.N[0] : (FAC[k] ? FAC[k][0] : k));
@@ -94,7 +96,7 @@ function mk(f, n, at) { const u = Z(); for (const [k, v] of Object.entries(MIX[f
 let S = null, VIS = {};
 const SAVE = 'swarajya-engine-v3-';
 function hasSave(id) { try { const s = JSON.parse(localStorage.getItem(SAVE + id)); return !!(s && !s.over); } catch (e) { return false; } }
-function save() { try { localStorage.setItem(SAVE + S.sc, JSON.stringify(S)); } catch (e) { } if (typeof Account !== 'undefined') Account.queueSave(); }
+function save() { if (S && S.mp) return; try { localStorage.setItem(SAVE + S.sc, JSON.stringify(S)); } catch (e) { } if (typeof Account !== 'undefined') Account.queueSave(); }
 function load(id) { try { return JSON.parse(localStorage.getItem(SAVE + id)); } catch (e) { return null; } }
 function wipe(id) { try { localStorage.removeItem(SAVE + id); } catch (e) { } }
 
@@ -165,7 +167,7 @@ function atkStr(u, hp, fat, fort, foeGuns, target) {
   const hill = fort && target && !F[target].t;
   return uStr(u, fort ? 'a' : 'f', foeGuns || 0, hp, hill) * moraleMul() * fatM(fat) * (fort && monsoon() ? .85 : 1) * (fort && has('cannon') ? 1.25 : 1);
 }
-function enemyDef(id) { const n = S.nodes[id]; return n.g * defMul(id) + armiesAt(id).reduce((a, x) => a + aStr(x, 'd'), 0); }
+function enemyDef(id) { const n = S.nodes[id]; return n.g * defMul(id) + (MPH.has(n.o) ? uStr(nodeU(n), 'd', 0, n.hp) * defMul(id) * (1 + n.lv.walls * .1) : 0) + armiesAt(id).reduce((a, x) => a + aStr(x, 'd'), 0); }
 function playerDef(id, vsSea, foeGuns) {
   const n = S.nodes[id];
   return (uStr(nodeU(n), 'd', foeGuns || 0, n.hp) + (n.o === 'S' ? n.lv.walls * 5 : 0)) * (n.o === 'S' ? defMul(id) : 1) * moraleMul() * fatM(n.fat)
@@ -280,8 +282,9 @@ function runMission(id, k) {
   if (ok) {
     ag.skill = Math.min(95, ag.skill + 5);
     if (k === 'walls') n.lv.walls = Math.max(0, n.lv.walls - 1);
-    if (k === 'stores') { cutG(n, .3, 3, 20); armiesAt(id).forEach(a => cutA(a, .15, 2, 12)); }
-    if (k === 'desert') { const ar = armiesAt(id); if (ar.length) ar.forEach(a => cutA(a, .25, 3, 18)); else cutG(n, .15, 2, 12); }
+    if (MPH.has(n.o) && (k === 'stores' || k === 'desert')) cutU(n.u, k === 'stores' ? .2 : .15, 2, k === 'stores' ? 15 : 12);
+    else if (k === 'stores') { cutG(n, .3, 3, 20); armiesAt(id).forEach(a => cutA(a, .15, 2, 12)); }
+    else if (k === 'desert') { const ar = armiesAt(id); if (ar.length) ar.forEach(a => cutA(a, .25, 3, 18)); else cutG(n, .15, 2, 12); }
     if (k === 'plans') S.plans[n.o] = S.turn + 4;
     if (k === 'discord') S.cd[n.o] = (S.cd[n.o] || 0) + 2;
     log(`${ag.name}: ${m.n.toLowerCase()} in ${F[id].n} succeeded.`, 'g');
@@ -322,7 +325,7 @@ function coalitions() {
 function knownArmy(a) { if (VIS[a.at] === 2) return true; if ((S.plans[a.f] || 0) >= S.turn) return true; if (has('codebreakers')) { let near = false; bfsD(a.at, 3, x => { if (S.nodes[x].o === 'S') near = true; }); return near; } return false; }
 function threats() {
   const out = [];
-  for (const a of S.armies) { if (!knownArmy(a) || (S.anger[a.f] < CALM() && !a.vs) || a.vs || S.treaty[a.f]) continue; const p = bfs(a.at, x => S.nodes[x].o === 'S', !naval(a.f)); if (!p) continue; out.push({ a, t: p[p.length - 1], eta: p.length - 1, path: p }); }
+  for (const a of S.armies) { if (!knownArmy(a) || (S.anger[a.f] < CALM() && !a.vs) || a.vs || S.treaty[a.f] || (a.tgt && a.tgt !== 'S')) continue; const p = bfs(a.at, x => S.nodes[x].o === 'S', !naval(a.f)); if (!p) continue; out.push({ a, t: p[p.length - 1], eta: p.length - 1, path: p }); }
   if (S.sea) out.push({ sea: 1, t: S.sea.t, eta: 1, men: S.sea.men });
   return out;
 }
@@ -356,7 +359,7 @@ function assault(from, to, u, fast) {
   } else {
     const keep = clamp(.3 + .3 * r, .3, .6), sv = scaleU(Object.assign({}, u), keep), hpS = {}; UN.forEach(x => hpS[x.k] = Math.max(20, Math.round(hpA[x.k] * .7)));
     addTroops(a, sv, hpS, fatA + 15);
-    const dl = clamp(.3 * r, .05, .5); n.g = Math.round(n.g * (1 - dl)); armiesAt(to).forEach(x => { shrink(x, 1 - dl * .6); x.hp = Math.max(30, (x.hp ?? 100) - dl * 40); });
+    const dl = clamp(.3 * r, .05, .5); n.g = Math.round(n.g * (1 - dl)); if (MPH.has(o)) { cutU(n.u, dl, 0, 9999); cutU(n.t, dl, 0, 9999); } armiesAt(to).forEach(x => { shrink(x, 1 - dl * .6); x.hp = Math.max(30, (x.hp ?? 100) - dl * 40); });
     S.loy = clamp(S.loy - 5, 0, 100); log(`The assault on ${F[to].n} fails. ${sent - sumU(sv)} men lost; the wounded survivors fall back to ${F[from].n}.`, 'w');
     return { win: false, att: u, def: defU, fA: 'S', fD: o, lossA: 1 - keep, lossD: dl, fort: true, title: `Assault on ${F[to].n}` };
   }
@@ -387,6 +390,7 @@ function capitalFalls(f) {
   if (!FAC[f]) return;
   log(`The capital of the ${FULL[f]} has fallen! Its realm begins to break apart.`, 'g');
   S.armies.filter(a => a.f === f).forEach(a => { cutA(a, .3, 3, 40); a.hp = Math.max(30, (a.hp ?? 100) - 20); });
+  if (MPH.has(f)) return; // a human realm does not shatter; its player fights on
   for (const k of Object.keys(S.nodes)) { const n = S.nodes[k]; if (n.o === f && Math.random() < .35) { n.o = 'N'; n.g = Math.round(n.g * .8); log(`${F[k].n} breaks away under a local lord.`); } }
 }
 function checkPowers() {
@@ -411,9 +415,14 @@ function score() {
 const goalMet = () => mine().length >= SC.goal.forts && SC.goal.keys.every(k => S.nodes[k].o === 'S');
 
 /* ---------- season end ---------- */
-function endTurn() {
+/* A season has three phases: your realm (economy, morale), the AI powers acting against you, and the
+   world (rival wars, regrowth, the calendar). Single player runs all three; in multiplayer each player
+   runs the first two on their turn and the world phase runs once when everyone has played. */
+function endTurn(opts) {
+  const o = Object.assign({ player: true, ai: true, world: true }, opts || {});
   if (S.over) return;
   const mark = S.logN; S.sel = null;
+  if (!o.player) return endTurnRest(o, mark, null);
   const inc = income(); S.gold = Math.max(0, S.gold + inc.gold); if (S.debt > 0) S.debt--; S.grain += inc.grain; produce(); marketSeason();
   S.loy = clamp(S.loy + [2, 0, -3][S.tax] + (has('council') ? 1 : 0), has('courts') ? 20 : 0, 100);
   if (S.grain < 0) { S.grain = 0; S.loy = clamp(S.loy - 6, 0, 100); troopNodes().forEach(k => { const n = S.nodes[k]; cutU(n.u, .05, 1, 12); cutU(n.t, .05, 0, 6); }); log('Granaries are empty: troops desert and loyalty falls.', 'w'); }
@@ -441,24 +450,31 @@ function endTurn() {
       else { n.o = 'N'; n.g = 15 + (25 - n.mor); n.cap = Math.max(n.cap, n.g); n.u = Z(); n.t = Z(); n.mor = 70; S.loy = clamp(S.loy - 4, 0, 100); delete S.sieges[k]; log(`Revolt! The people of ${F[k].n} overthrow your governor and hand the fort to a local lord.`, 'w'); }
     }
   }
-  rivalTurn(); enemyTurn();
+  return endTurnRest(o, mark, inc);
+}
+function endTurnRest(o, mark, inc) {
+  if (o.world) rivalTurn();
+  enemyTurn(o);
+  if (o.ai) {
   // anger drift
   const m = mine().length;
   for (const f of powers()) { if (!alive(f)) continue; if (!S.prov[f]) S.anger[f] = Math.max(10, S.anger[f] - (has('council') ? 3 : 2) - (S.treaty[f] ? 1 : 0)); }
-  const big = (SC.landPowers || [])[0], f0 = S.f0 || 2; if (big && alive(big)) { if (m >= Math.max(6, f0 + 4)) anger(big, m >= Math.max(10, f0 + 8) ? 2 : 1); } // growing beyond your start alarms the great power
-  for (const [f, c] of Object.entries(CAP)) if (alive(f) && ADJ[c] && ADJ[c].some(k => S.nodes[k].o === 'S')) anger(f, 2);
-  for (const f of (SC.landPowers || [])) if (alive(f) && !S.treaty[f] && !S.allies[f] && mine().some(k => ADJ[k].some(y => S.nodes[y].o === f)) && Math.random() < .6) { S.anger[f] = Math.min(100, S.anger[f] + 1); }
+  const big = LP()[0], f0 = S.f0 || 2; if (big && alive(big)) { if (m >= Math.max(6, f0 + 4)) anger(big, m >= Math.max(10, f0 + 8) ? 2 : 1); } // growing beyond your start alarms the great power
+  for (const [f, c] of Object.entries(CAP)) if (!MPH.has(f) && alive(f) && ADJ[c] && ADJ[c].some(k => S.nodes[k].o === 'S')) anger(f, 2);
+  for (const f of LP()) if (alive(f) && !S.treaty[f] && !S.allies[f] && mine().some(k => ADJ[k].some(y => S.nodes[y].o === f)) && Math.random() < .6) { S.anger[f] = Math.min(100, S.anger[f] + 1); }
   // the weak invite attack: on harder levels a much stronger neighbour grows hostile over time
-  { const opp = S.turn > 8 ? D_().opp || 0 : 0, ss = strength('S'); if (opp) for (const f of (SC.landPowers || [])) if (alive(f) && !S.treaty[f] && !S.allies[f] && strength(f) > ss * 1.3 && mine().some(k => LADJ[k].some(y => S.nodes[y].o === f))) { const v = Math.floor(opp) + (Math.random() < opp % 1 ? 1 : 0); if (v) anger(f, v); } }
+  { const opp = S.turn > 8 ? D_().opp || 0 : 0, ss = strength('S'); if (opp) for (const f of LP()) if (alive(f) && !S.treaty[f] && !S.allies[f] && strength(f) > ss * 1.3 && mine().some(k => LADJ[k].some(y => S.nodes[y].o === f))) { const v = Math.floor(opp) + (Math.random() < opp % 1 ? 1 : 0); if (v) anger(f, v); } }
   balanceOfPower();
   for (const ag of [...S.agents]) { if (!ag.at) continue; const n = S.nodes[ag.at]; if (ag.until <= S.turn + 1 || n.o === 'S') { log(`${ag.name} returns from ${F[ag.at].n}.`); recallAgent(ag); continue; } if (n.o !== 'N' && n.lv.walls >= 2 && Math.random() < (has('spyschool') ? .04 : .08)) agentCaught(ag, 'by a suspicious guard'); }
   for (const f of POWKEYS) { if (S.treaty[f] && S.anger[f] >= 50) breakTreaty(f, false); }
   Object.keys(S.nodes).forEach(k => { const n = S.nodes[k]; if (n.o !== 'S' && tot(n) > 0 && S.treaty[AK[n.o]]) anger(AK[n.o], 1); });
   if (S.ref.cur) { S.ref.left--; if (S.ref.left <= 0) { const r = REF.find(x => x.k === S.ref.cur); S.ref.done.push(r.k); S.ref.cur = null; log(`Tech complete: ${r.n}.`, 'g'); if (r.k === 'direct') anger('L', 15); } }
-  checkPowers();
-  S.prov = {}; S.envoyN = 0; S.turn++;
+  S.prov = {}; S.envoyN = 0;
+  }
+  if (o.world) { checkPowers(); S.turn++; }
   S.peak = Math.max(S.peak || 0, score());
-  log(`${season()} ${year()} begins. ${sgn(inc.gold)} hon, ${sgn(inc.grain)} grain.`);
+  if (inc) log(o.world ? `${season()} ${year()} begins. ${sgn(inc.gold)} hon, ${sgn(inc.grain)} grain.` : `Your orders are done: ${sgn(inc.gold)} hon, ${sgn(inc.grain)} grain this season.`);
+  else if (o.world) log(`${season()} ${year()} begins.`);
   planMoves();
   return S.logN - mark;
 }
@@ -478,10 +494,11 @@ function sieges() {
 
 /* ---------- enemy behaviour ---------- */
 function spawnNode(f) { let best = null, bd = 99; for (const k of Object.keys(S.nodes)) { if (S.nodes[k].o !== f) continue; const p = bfs(k, x => S.nodes[x].o === 'S', !naval(f)); if (p && p.length < bd) { bd = p.length; best = k; } } return best; }
-function enemyTurn() {
-  coalitions();
-  for (const n of Object.values(S.nodes)) if (n.o !== 'S') n.g = Math.min(n.cap, n.g + (n.o === 'N' ? 1 : 2));
-  for (const f of (SC.landPowers || [])) {
+function enemyTurn(o) {
+  o = o || { ai: true, world: true };
+  if (o.ai) coalitions();
+  if (o.world) for (const n of Object.values(S.nodes)) if (n.o !== 'S' && !MPH.has(n.o)) n.g = Math.min(n.cap, n.g + (n.o === 'N' ? 1 : 2));
+  if (o.ai) for (const f of LP()) {
     if (!alive(f)) continue;
     S.cd[f] = Math.max(0, S.cd[f] - 1); const ang = S.anger[f], have = S.armies.filter(a => a.f === f).length;
     if (ang >= TH0() && !S.treaty[f] && have < (ang >= TH1() ? 2 : 1) && S.cd[f] === 0) {
@@ -490,13 +507,14 @@ function enemyTurn() {
       let n0 = (b0 + S.turn * k0 + (ang >= TH1() ? 15 : 0)) * D_().army * (S.gc ? 1.15 : 1);
       if (inCoal(f)) n0 += 10; if (Object.entries(COAL).some(([k, c]) => S.coal[k] && c.a === 'L' && c.b === f)) n0 += 12;
       const a = mk(f, Math.round(n0), at); if (Object.entries(COAL).some(([k, c]) => S.coal[k] && c.b === SC.seaPower && c.a === f)) a.u.gun += 3;
-      S.armies.push(a); S.cd[f] = inCoal(f) ? 1 : 2;
+      a.tgt = 'S'; S.armies.push(a); S.cd[f] = inCoal(f) ? 1 : 2;
       const v = visMap(); if (v[at] === 2) { a.seen = true; log(`${FAC[f][0]} musters an army at ${F[at].n}: ${comp(a)}.`, 'w'); } else log(`War drums sound in ${FAC[f][0]} lands. An army gathers out of sight.`, 'w');
     }
   }
   for (const a of [...S.armies]) {
     if (!S.armies.includes(a)) continue;
-    if (a.rv) { rivalArmyAct(a); continue; }
+    if (a.rv) { if (o.world) rivalArmyAct(a); continue; }
+    if (!o.ai || (a.tgt && a.tgt !== 'S') || (a.ally && a.ally !== 'S')) continue; // in multiplayer, armies hunting another player move on that player's turn
     if (a.vs) { allyArmyAct(a); continue; }
     if (S.anger[a.f] < CALM() || S.treaty[a.f]) {
       if (S.nodes[a.at].o === a.f) { S.nodes[a.at].g += men(a); S.armies = S.armies.filter(x => x !== a); log(`The ${FAC[a.f][0]} army stands down at ${F[a.at].n}.`); continue; }
@@ -507,8 +525,9 @@ function enemyTurn() {
     a.fat = Math.min(100, (a.fat || 0) + 10 + (monsoon() ? 6 : 0));
     if (S.nodes[nx].o === 'S') { if (isSea(a.at, nx)) a.sea = 1; enemyAttack(a, nx); } else a.at = nx;
   }
+  if (!o.ai) return;
   const sp = SC.seaPower;
-  if (sp && alive(sp)) {
+  if (sp && alive(sp) && !MPH.has(sp)) {
     S.cd[sp] = Math.max(0, S.cd[sp] - 1);
     if (S.sea) {
       const t = S.sea.t;
@@ -521,7 +540,7 @@ function enemyTurn() {
     }
   }
   if (S.anger.L >= TH0() && Math.random() < .3) { const k = pick(mine()); if (k) { const n = S.nodes[k]; cutU(n.u, .3, 2, 20); n.mor = Math.max(0, n.mor - 10); log(`Angry local chiefs stir unrest near ${F[k].n}: its garrison is cut and morale falls.`, 'w'); } }
-  const tp = SC.tradePower; if (tp && alive(tp) && S.anger[tp] >= 70 && Math.random() < .3) { S.armies.forEach(a => { if (a.f !== SC.seaPower) a.u.gun += 2; }); log(`The ${FAC[tp][0]} sell cannon to your enemies.`, 'w'); }
+  const tp = SC.tradePower; if (tp && alive(tp) && !MPH.has(tp) && S.anger[tp] >= 70 && Math.random() < .3) { S.armies.forEach(a => { if (a.f !== SC.seaPower) a.u.gun += 2; }); log(`The ${FAC[tp][0]} sell cannon to your enemies.`, 'w'); }
 }
 function enemyAttack(a, id) {
   const n = S.nodes[id], pg = nodeU(n).gun, pre = comp(a), aU = Object.assign({}, a.u), dU = nodeU(n);
@@ -583,7 +602,7 @@ function balanceOfPower() {
     S.cd['al' + g] = Math.max(0, (S.cd['al' + g] || 0) - 1);
     if (S.cd['al' + g] === 0 && !S.armies.some(a => a.f === g && a.vs)) {
       let best = null, bd = 99; for (const k of Object.keys(S.nodes)) { if (S.nodes[k].o !== g) continue; const p = bfs(k, y => S.nodes[y].o === x, true); if (p && p.length < bd) { bd = p.length; best = k; } }
-      if (best) { const [b0, k0] = SC.army[g] || [25, 2]; const a = mk(g, Math.round((b0 + S.turn * k0) * 1.1), best); a.vs = x; S.armies.push(a); S.cd['al' + g] = 3; log(`Your ally the ${FAC[g][0]} sends an army of ${men(a)} from ${F[best].n} against the ${FAC[x][0]}.`, 'g'); }
+      if (best) { const [b0, k0] = SC.army[g] || [25, 2]; const a = mk(g, Math.round((b0 + S.turn * k0) * 1.1), best); a.vs = x; a.ally = 'S'; S.armies.push(a); S.cd['al' + g] = 3; log(`Your ally the ${FAC[g][0]} sends an army of ${men(a)} from ${F[best].n} against the ${FAC[x][0]}.`, 'g'); }
     }
   }
 }

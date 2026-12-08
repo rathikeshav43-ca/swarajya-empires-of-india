@@ -33,6 +33,7 @@ const Account = {
       this.ready = true; this.render();
       if (!$('#home').hidden) home();
       if (u && !this.profile) this.profileDialog();
+      const rm = location.search.match(/[?&]room=([A-Za-z0-9]{6})/); if (u && this.profile && rm && typeof MP !== 'undefined' && !MP._link) { MP._link = 1; MP.join(rm[1]); }
     });
     this.initAds();
   },

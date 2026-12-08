@@ -1,6 +1,6 @@
-/* Balance-test bots that play through the game rules directly (no clicking).
-   Load in the game page, then call runTrial({ map, diff, world, bot, seed, seasons }).
-   Used by tools/balance.py. Not loaded by the game itself. */
+/* Bots that play through the game rules directly (no clicking). The smart bot takes over a
+   multiplayer seat when its player leaves or runs out of time. runTrial() is used by
+   tools/balance.py for balance trials. */
 'use strict';
 (() => {
   const mul = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -69,6 +69,7 @@
       }
     }
   };
+  window.BOTS = BOTS;
   window.runTrial = ({ map, diff, world, bot, seed, seasons, as }) => {
     const rnd0 = Math.random; Math.random = mul(seed * 7919 + 13);
     try {

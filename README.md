@@ -137,3 +137,12 @@ Ideas for next maps: the Delhi Sultanate, Vijayanagara, the Ahoms, Ranjit Singh'
 - **Tutorial:** 41 steps covering resources, producer buildings, fort close-ups, the Res view, the Details panel, the market, rival wars and the game types. While it runs, only the highlighted control works.
 - **Balance:** `tools/bots.js` (passive, aggressive and smart bots) and `tools/balance.py` run every map, difficulty and game type; latest results in `tools/balance-latest.txt`. Strong neighbours now pressure weak passive players on higher difficulties after a grace period.
 - **Capped losses:** spy sabotage, bombardment, siege starvation, unrest and hunger take a percentage of a force but never more than a fixed number of men.
+
+## Online multiplayer (v6)
+- **Rooms:** create a room on any map, pick your side, and share its 6-letter code or link. Friends join with the code; the host starts when ready. Empty sides stay with the computer; the host can also add bot players.
+- **Random players:** adults (18+) can join an open room or start one. Players under 18 can play only in invite-code rooms; the Firestore rules enforce this.
+- **Pace:** live (60 to 180 seconds a turn) or take turns any time (12 to 48 hours a turn). Turns go one after another, like Catan.
+- **Bots:** a player who leaves is replaced by the smart bot (`js/bots.js`). In live games a player who misses two turns is replaced too; in either pace, a bot plays any turn whose time runs out. A player can take their seat back.
+- **Messages:** a fixed set of phrases (`MP.PRESETS` in `js/mp.js`), stored as numbers; the rules reject anything else.
+- **How it works:** the shared world is stored once per room in the map's own faction letters; each player sees it from their side through the same swap used for single player. The season is split into your realm, the AI against you, and the world (run once per round). See `js/mp.js`.
+- **Known limits:** the game trusts each player's browser to report its own turn honestly, so a determined cheater could edit their turn. Fine among friends; for ranked play with strangers, turns would need checking on a server. There is no friends list (invites go by code or link) and no push notification when it is your turn, unless the game is open in a browser tab.

@@ -66,4 +66,27 @@ export default {
     const uid = auth.currentUser.uid; const qs = await F.getDocs(F.collection(db, 'users', uid, 'saves'));
     await Promise.all(qs.docs.map(d => F.deleteDoc(d.ref))); await F.deleteDoc(F.doc(db, 'users', uid)); await A.signOut(auth);
   }
+
+  /* ---------- multiplayer rooms (the room's id is its 6-letter invite code) ---------- */
+  async createRoom(id, data) {
+    const ref = F.doc(db, 'rooms', id);
+    await F.runTransaction(db, async t => { const x = await t.get(ref); if (x.exists()) throw new Error('taken'); t.set(ref, { ...data, ver: 0, createdAt: F.serverTimestamp(), updatedAt: F.serverTimestamp(), expireAt: F.Timestamp.fromMillis(Date.now() + 14 * 864e5) }); });
+    return id;
+  },
+  async getRoom(id) { const x = await F.getDoc(F.doc(db, 'rooms', id)); return x.exists() ? { id, ...x.data() } : null; },
+  async openRooms(pace) { const qs = await F.getDocs(F.query(F.collection(db, 'rooms'), F.where('open', '==', true), F.where('status', '==', 'lobby'), F.where('pace', '==', pace), F.limit(10))); const out = []; qs.forEach(d => out.push({ id: d.id, ...d.data() })); return out; },
+  async joinRoom(id, seat, who) {
+    const ref = F.doc(db, 'rooms', id);
+    await F.runTransaction(db, async t => { const x = await t.get(ref); const r = x.data(); if (!r || r.status !== 'lobby' || (r.seats[seat] && r.seats[seat].uid)) throw new Error('seat-taken'); t.update(ref, { ['seats.' + seat]: who, members: F.arrayUnion(who.uid), updatedAt: F.serverTimestamp() }); });
+  },
+  async updateRoom(id, patch) { const p = {}; for (const [k, v] of Object.entries(patch)) p[k] = v === undefined ? F.deleteField() : v; p.updatedAt = F.serverTimestamp(); await F.updateDoc(F.doc(db, 'rooms', id), p); },
+  async commitTurn(id, ver, state, patch) {
+    const ref = F.doc(db, 'rooms', id), sref = F.doc(db, 'rooms', id, 'state', 'main');
+    await F.runTransaction(db, async t => { const x = await t.get(ref); if (!x.exists() || x.data().ver !== ver) throw new Error('stale'); t.set(sref, { s: state, ver: ver + 1 }); t.update(ref, { ...patch, ver: ver + 1, updatedAt: F.serverTimestamp() }); });
+  },
+  async getState(id) { const x = await F.getDoc(F.doc(db, 'rooms', id, 'state', 'main')); return x.exists() ? x.data() : null; },
+  async sendMsg(id, m, seat) { await F.addDoc(F.collection(db, 'rooms', id, 'msgs'), { uid: auth.currentUser.uid, seat, m, at: F.serverTimestamp() }); },
+  watchRoom(id, fn) { return F.onSnapshot(F.doc(db, 'rooms', id), x => fn(x.exists() ? { id, ...x.data() } : null), e => console.warn(e)); },
+  watchState(id, fn) { return F.onSnapshot(F.doc(db, 'rooms', id, 'state', 'main'), x => fn(x.exists() ? x.data() : null), e => console.warn(e)); },
+  watchMsgs(id, fn) { return F.onSnapshot(F.query(F.collection(db, 'rooms', id, 'msgs'), F.orderBy('at', 'desc'), F.limit(8)), qs => { const l = []; qs.forEach(d => l.unshift({ ...d.data(), at: tsMs(d.data().at) })); fn(l); }, e => console.warn(e)); }
 };

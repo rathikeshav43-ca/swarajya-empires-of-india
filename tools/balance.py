@@ -7,12 +7,13 @@ SEASONS = int(sys.argv[1]) if len(sys.argv) > 1 else 60
 SEEDS = int(sys.argv[2]) if len(sys.argv) > 2 else 3
 MAPS = sys.argv[3].split(',') if len(sys.argv) > 3 else ['marathas', 'mewar', 'cholas', 'india1707', 'asia1526', 'world1750']
 DIFFS = ['Easy', 'Normal', 'Hard', 'Brutal']
-BOTJS = open(os.path.join(os.path.dirname(__file__), 'bots.js')).read()
+BOTJS = open(os.path.join(os.path.dirname(__file__), '..', 'js', 'bots.js')).read()
 rows = []
 with sync_playwright() as p:
     b = p.chromium.launch(); pg = b.new_page()
     errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
-    pg.goto('http://localhost:8766/index.html'); pg.wait_for_timeout(400); pg.add_script_tag(content=BOTJS)
+    pg.goto('http://localhost:8766/index.html'); pg.wait_for_timeout(400)
+    if not pg.evaluate('typeof runTrial === "function"'): pg.add_script_tag(content=BOTJS)
     for m in MAPS:
         for world in ['story', 'open']:
             for d in range(4):

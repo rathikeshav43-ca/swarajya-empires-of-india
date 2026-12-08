@@ -37,8 +37,10 @@ function enterGame() {
   { let pref = null; try { pref = localStorage.getItem('swarajya-side'); } catch (e) { } $('#game').classList.toggle('sideshut', matchMedia('(max-width:700px)').matches || pref === '0'); }
   drawStatic(); fitView(); if (matchMedia('(max-width:700px)').matches) { const m = mine(); if (m.length) { const xs = m.map(k => F[k].x), ys = m.map(k => F[k].y); zoomAt(1 / 1.8, xs.reduce((a, b) => a + b) / xs.length, ys.reduce((a, b) => a + b) / ys.length); centreOn(m[0]); } } planMoves(); render(); save();
 }
-function goHome() { if (TUT) tutEnd(false); closeM(); POP = null; $('#game').hidden = true; $('#home').hidden = false; document.title = 'Shasan: Rise of Empires'; home(); scrollTo(0, 0); }
+function goHome() {
+  if (typeof MP !== 'undefined' && MP.active()) MP.detach(); if (TUT) tutEnd(false); closeM(); POP = null; $('#game').hidden = true; $('#home').hidden = false; document.title = 'Shasan: Rise of Empires'; home(); scrollTo(0, 0); }
 function nextSeason() {
+  if (S && S.mp) { MP.endTurn(); return; }
   if (S.over) return; POP = null; MODE = null; SUB = null;
   const k = endTurn(); render(); save(); toast(k);
   playQueuedBattles().then(() => Account.maybeAd(S.turn)).then(() => { render(); if (checkEnd()) return; if (S.turn > 2 && Math.random() < .5) randomEvent(); });
@@ -61,6 +63,7 @@ function checkEnd() {
   return false;
 }
 function crown() {
+  if (S && S.mp) { MP.claim(); return; }
   if (S.cfg.mode === 'endless') { S.crowned = true; log(`${SC.goal.win}! (+300 score) The campaign goes on.`, 'g'); render(); save(); modal(`<h2>${SC.goal.win}</h2><p>The goal is met and the crown is yours (+300 score). In endless mode the campaign goes on: every rival you destroy adds to your score.</p>`, [['Continue', closeM, 'pri']]); return; }
   S.crowned = true; endScreen(SC.goal.win, `From your first forts to ${mine().length}, in ${S.turn} seasons. Fewer seasons is a better result.`);
 }
@@ -75,5 +78,6 @@ document.addEventListener('keydown', e => { if (!S || $('#game').hidden || !$('#
 addEventListener('resize', () => { if (S && !$('#game').hidden) placeCtx(); });
 initPanZoom();
 home();
+$('#mpBtn').onclick = () => MP.menu();
 Account.init();
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) { try { navigator.serviceWorker.register('sw.js').catch(() => { }); } catch (e) { } }

@@ -49,6 +49,7 @@ function drawStatic() {
 /* ---------- main render ---------- */
 function headerText() {
   const m = mine(), c = S.cfg;
+  if (S.mp) return `Online room ${MP.roomCode() || ''} · season ${S.turn} of ${c.limit} · goal ${SC.goal.forts} forts incl. ${SC.goal.keys.map(k => F[k].n).join(' and ')} · score ${score()}`;
   if (c.mode === 'conquest') return `Goal: ${SC.goal.forts} forts (${m.length}) incl. ${SC.goal.keys.map(k => `${F[k].n} ${S.nodes[k].o === 'S' ? '✓' : '✗'}`).join(' and ')}`;
   if (c.mode === 'limited') return `Season ${S.turn} of ${c.limit} · score ${score()}`;
   if (c.mode === 'score') return `Score ${score()} of ${c.target}`;
@@ -89,9 +90,9 @@ function renderMap() {
     const walls = n.lv.walls ? `<circle class="far" r="${14 + n.lv.walls * 1.5}" fill="none" stroke="${col}" stroke-width="1.5" opacity=".55"/>` : '';
     let tok = '';
     const t = tot(n);
-    if (t) { const ready = sumU(n.u) > 0, hpAvg = avgHp(n), tired = (n.fat || 0) >= 50; tok = `<g class="tok" transform="translate(17 -17)"><rect x="-16" y="-10" width="32" height="18" rx="5" fill="${ready ? '#f28a2e' : '#7a4a22'}" stroke="${tired ? '#ff5a3a' : '#141c18'}" stroke-width="${tired ? 2.5 : 1.5}"/><text y="4" fill="#1d1208">${t}</text><rect x="-14" y="9" width="28" height="3" rx="1.5" fill="#2a1a10"/><rect x="-14" y="9" width="${28 * hpAvg / 100}" height="3" rx="1.5" fill="${hpAvg > 70 ? '#7cc48a' : hpAvg > 40 ? '#e6bd55' : '#e0603f'}"/></g>`; }
+    if (t && !MPH.has(n.o)) { const ready = sumU(n.u) > 0, hpAvg = avgHp(n), tired = (n.fat || 0) >= 50; tok = `<g class="tok" transform="translate(17 -17)"><rect x="-16" y="-10" width="32" height="18" rx="5" fill="${ready ? '#f28a2e' : '#7a4a22'}" stroke="${tired ? '#ff5a3a' : '#141c18'}" stroke-width="${tired ? 2.5 : 1.5}"/><text y="4" fill="#1d1208">${t}</text><rect x="-14" y="9" width="28" height="3" rx="1.5" fill="#2a1a10"/><rect x="-14" y="9" width="${28 * hpAvg / 100}" height="3" rx="1.5" fill="${hpAvg > 70 ? '#7cc48a' : hpAvg > 40 ? '#e6bd55' : '#e0603f'}"/></g>`; }
     if (RESV) { const sp = special(id); if (sp.length) tok += `<g class="tok" transform="translate(0 41)">${sp.map((r, j) => `<g transform="translate(${(j - (sp.length - 1) / 2) * 30} 0)"><rect x="-14" y="-8" width="28" height="14" rx="4" fill="${RES[r].c}" stroke="#141c18"/><text y="3" fill="#141c18" style="font-size:10px">${RES[r].n.slice(0, 4)}</text></g>`).join('')}</g>`; }
-    else if (n.o !== 'S') tok += `<text class="g" y="40" text-anchor="middle">${v === 2 ? n.g + ' men' : v === 1 ? '~' + Math.max(10, Math.round(n.g / 10) * 10) : '?'}</text>`;
+    else if (n.o !== 'S') { const gg = n.g + (MPH.has(n.o) ? tot(n) : 0); tok += `<text class="g" y="40" text-anchor="middle">${v === 2 ? gg + ' men' : v === 1 ? '~' + Math.max(10, Math.round(gg / 10) * 10) : '?'}</text>`; }
     else if (n.mor < 35) tok += `<g class="tok" transform="translate(16 14)"><circle r="8" fill="#e6bd55" stroke="#141c18" stroke-width="1.5"/><text y="4" fill="#1d1208">!</text></g>`;
     const spy = S.spies[id] ? '<g class="tok" transform="translate(-17 -17)"><circle r="8" fill="#141c18" stroke="#e6bd55" stroke-width="1.5"/><circle r="3" fill="#e6bd55"/></g>' : '';
     const ar = v ? armiesAt(id).map((a, j) => `<g class="tok" transform="translate(${-21 - j * 8} ${14 + j * 6})"><path d="M-12 -10 h24 v10 q0 10 -12 14 q-12 -4 -12 -14z" fill="${v === 2 ? FAC[a.f][1] : '#5a5f5a'}" stroke="${(a.fat || 0) >= 50 ? '#ffb366' : '#0c120e'}" stroke-width="1.5"/><text y="4" fill="#fff">${v === 2 ? men(a) : '?'}</text></g>`).join('') : '';
@@ -118,7 +119,7 @@ const avgHp = n => { const all = nodeU(n), t = sumU(all); if (!t) return 100; re
 /* ---------- map command card ---------- */
 function intelLine(id) {
   const n = S.nodes[id], v = VIS[id] || 0, ar = armiesAt(id);
-  if (v === 2) return `Garrison ${n.g}, walls ${n.lv.walls}. Defence about ${Math.round(enemyDef(id))}.${ar.length ? ' ' + ar.map(a => `${FAC[a.f][0]} army: ${comp(a)} (health ${Math.round(a.hp ?? 100)}%, fatigue ${Math.round(a.fat || 0)}).`).join(' ') : ''}`;
+  if (v === 2) return `${MPH.has(n.o) ? `Held by another player: ${compU(nodeU(n)) || 'no troops'}` : `Garrison ${n.g}`}, walls ${n.lv.walls}. Defence about ${Math.round(enemyDef(id))}.${ar.length ? ' ' + ar.map(a => `${FAC[a.f][0]} army: ${comp(a)} (health ${Math.round(a.hp ?? 100)}%, fatigue ${Math.round(a.fat || 0)}).`).join(' ') : ''}`;
   if (v === 1) return `Rumours: roughly ${Math.max(10, Math.round(n.g / 10) * 10)} men${ar.length ? ', and an army nearby' : ''}.`;
   return 'Out of sight.';
 }
@@ -290,7 +291,7 @@ function renderPop() {
   else if (POP === 'menu') {
     t = 'Menu';
     h = `<p class="inc">${SC.title} · ${DIFF[S.cfg.diff].n} · ${S.cfg.world === 'open' ? 'Open world (fair start)' : 'Historical storyline · ' + MODES[S.cfg.mode].n}${S.cfg.mode === 'limited' ? ` (${S.cfg.limit} seasons)` : S.cfg.mode === 'score' ? ` (target ${S.cfg.target})` : ''}. Saved automatically in this browser.</p>
-    ${Account.cloud() && Account.profile ? `<div class="dr"><span style="display:flex;gap:8px;align-items:center">${emblemSvg(Account.profile.emblem, 32)}<span><b>${esc(Account.profile.name)}</b><br><small>${Account.premium() ? 'Premium' : 'Free plan'}</small></span></span><button class="btn sm" data-m="me">Profile</button></div>` : ''}<div class="mbtns"><button class="btn" data-m="anim">Battle scenes: ${S.cfg.anim === false ? 'off' : 'on'}</button><button class="btn" data-m="tut">Replay tutorial</button><button class="btn" data-m="how">How to play</button><button class="btn" data-m="home">Main menu</button><button class="btn" data-m="restart">Restart this campaign</button></div>`;
+    ${Account.cloud() && Account.profile ? `<div class="dr"><span style="display:flex;gap:8px;align-items:center">${emblemSvg(Account.profile.emblem, 32)}<span><b>${esc(Account.profile.name)}</b><br><small>${Account.premium() ? 'Premium' : 'Free plan'}</small></span></span><button class="btn sm" data-m="me">Profile</button></div>` : ''}<div class="mbtns"><button class="btn" data-m="anim">Battle scenes: ${S.cfg.anim === false ? 'off' : 'on'}</button>${S.mp ? '' : '<button class="btn" data-m="tut">Replay tutorial</button>'}<button class="btn" data-m="how">How to play</button><button class="btn" data-m="home">${S.mp ? 'Main menu (keep my seat)' : 'Main menu'}</button>${S.mp ? '<button class="btn" data-m="mpleave">Leave this game: a bot takes my seat</button>' : '<button class="btn" data-m="restart">Restart this campaign</button>'}</div>`;
   }
   p.classList.toggle('wide', POP === 'reform' || POP === 'market');
   p.innerHTML = `<div class="ph"><b>${t}</b><button class="x" data-pc aria-label="Close">×</button></div>${h}`; p.hidden = false;
@@ -307,7 +308,7 @@ function renderPop() {
   on('[data-go]', b => { POP = null; S.sel = b.dataset.go; centreOn(b.dataset.go); });
   on('[data-ts]', b => { TECHSEL = b.dataset.ts; });
   on('[data-r]', b => { const x = REF.find(z => z.k === b.dataset.r); S.gold -= x.c; S.ref.cur = x.k; S.ref.left = x.t; log(`Research begun: ${x.n}.`); });
-  p.querySelectorAll('[data-m]').forEach(b => b.onclick = e => { e.stopPropagation(); POP = null; const m = b.dataset.m; if (m === 'me') { Account.menu(); return; } if (m === 'anim') { S.cfg.anim = S.cfg.anim === false; POP = 'menu'; render(); save(); return; } if (m === 'how') howTo(); if (m === 'tut') { render(); tutStart(); return; } if (m === 'home') goHome(); if (m === 'restart') setupDialog(S.sc); });
+  p.querySelectorAll('[data-m]').forEach(b => b.onclick = e => { e.stopPropagation(); POP = null; const m = b.dataset.m; if (m === 'me') { Account.menu(); return; } if (m === 'anim') { S.cfg.anim = S.cfg.anim === false; POP = 'menu'; render(); save(); return; } if (m === 'how') howTo(); if (m === 'tut') { render(); tutStart(); return; } if (m === 'home') goHome(); if (m === 'mpleave') { modal('<h2>Leave this online game?</h2><p>A bot will play your side from now on. You can take your seat back later from the room code while the game lasts.</p>', [['Leave', () => { closeM(); MP.leave(); }, 'pri'], ['Stay', closeM]]); return; } if (m === 'restart') setupDialog(S.sc); });
 }
 function centreOn(id) { const f = F[id]; VB.x = f.x - VB.w / 2; VB.y = f.y - VB.h / 2; clampView(); setView(); }
 
