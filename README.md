@@ -1,0 +1,98 @@
+# Swarajya: Empires of India
+
+A turn-based strategy game of medieval Indian kingdoms, played in the browser on phones, tablets and laptops. Take forts, raise regiments, send spies, sign treaties and keep your people loyal while rival empires march against you.
+
+No build step, no dependencies: plain HTML, CSS and JavaScript.
+
+## Campaigns
+
+| Map | Era | You play | Rivals |
+|---|---|---|---|
+| **Swarajya: Rise of the Marathas** | Deccan, from 1650 | Swarajya, from Torna and Pune | Bijapur, the Mughals, the Siddis of Janjira, the English at Bombay, local deshmukhs |
+| **Mewar: The Unbowed Rana** | Rajasthan, from 1572 | Mewar, from Kumbhalgarh | The Mughal Empire, the Kachwahas of Amber, Rajput thakurs and Bhil chiefs |
+| **Cholas: Lords of the Eastern Sea** | South India and the Bay of Bengal, from 1012 | The Chola empire, from Thanjavur | Western Chalukyas, Pandyas, Srivijaya, local kings of Lanka and the Malay coast |
+
+Places and powers are historical; the campaign itself is open, so your choices write the story.
+
+## How it plays
+
+- **Setup:** four difficulty levels (Easy, Normal, Hard, Brutal) and four modes: *Conquest* (reach the map's goal), *Limited seasons* (best score after N seasons), *Score race* and *Endless*.
+- **Map:** forts linked by roads and sea lanes. Drag to pan; pinch, scroll or use + and − to zoom. Tap a fort and its command card opens beside it (a bottom sheet on phones).
+- **Units:** infantry, archers, cavalry, war elephants and cannon, each with different field, assault and defence strength. Each map renames them (Mavle infantry, Bhil archers, Kaikkolar infantry...).
+- **Real-world mechanics:**
+  - Each regiment acts once a season. Cavalry can ride **two roads** in one season through friendly forts.
+  - **Health:** battles kill and wound. Wounded troops fight weaker and heal while resting (faster with Field hospitals).
+  - **Fatigue:** marching, sailing and fighting tire troops; tired armies fight weaker. Resting in your own fort recovers them. Enemy armies tire too and stop to rest.
+  - **Cannon** bombard a neighbouring fort or army from range, and can breach walls.
+  - **Sieges** starve a garrison season by season while your troops hold the lines.
+  - **Sea lanes** need warships: one per 15 men carried.
+  - **Supply:** troops far from your forts suffer attrition.
+  - **Monsoon:** slower marches and weaker assaults.
+  - **Terrain:** hill forts, narrow passes and walls multiply defence; the map's hill troops get a bonus storming hill forts.
+- **Fort morale:** every fort you hold has its own morale. Conquered forts resent you. Below 40 a fort yields half its income; below 25 its people may overthrow your governor unless a strong garrison holds them. Festivals, patrols and tax remission help.
+- **Powers:** each rival has an anger meter. Past 60 it sends armies to counter-attack; past 80 it is all-out war. Rivals can ally against you. A power that loses its capital splinters; one that loses its last fort is **destroyed** and leaves the map.
+- **Diplomacy:** envoys calm anger; peace treaties and military access let you cross a neighbour's forts. Breaking a treaty shames you before every court.
+- **Spies:** named agents with loyalty and skill. Inside an enemy fort they can sabotage walls, burn stores, bribe deserters, steal war plans or sow discord. A captured agent with low loyalty may confess who sent him.
+- **Intelligence:** fog of war, watchtowers, threat warnings with arrival times, and a Threats panel that compares each incoming army with your defence.
+- **Tech tree:** 19 techs in five branches (Military, Economy, Administration, Intelligence, Navy), three tiers each.
+- **A ruler's dilemmas:** justice, social, economic, military and diplomatic events with lasting trade-offs (loans, land grants, debasing the coinage...).
+
+## Play it
+
+- **Online:** enable GitHub Pages for this repository (see below) and open the Pages URL.
+- **Locally:** open `index.html` in a browser, or serve the folder:
+  ```bash
+  python3 -m http.server 8000
+  # then open http://localhost:8000
+  ```
+- **On a phone as an app:** open the Pages URL in Chrome or Safari and choose *Add to Home screen* / *Install app*. It then works offline.
+
+Progress saves automatically in the browser (one campaign per map).
+
+## Deploy to GitHub Pages
+
+1. Push this folder to a GitHub repository.
+2. Go to **Settings → Pages**.
+3. Under *Build and deployment*, choose **Deploy from a branch**, branch `main`, folder `/ (root)`, and save.
+4. After a minute the game is live at `https://<your-user>.github.io/<repo-name>/`.
+
+When you change files, bump `VERSION` in `sw.js` so installed copies pick up the update.
+
+## Project structure
+
+```
+index.html              page shell
+css/style.css           all styles, including phone layout
+js/engine.js            rules: state, units, combat, economy, AI, spies, diplomacy, tech
+js/events.js            random events and dilemmas
+js/ui.js                map rendering, pan and zoom, command cards, menus, dialogs
+js/main.js              home screen, campaign setup, season flow, victory and defeat
+js/scenarios/*.js       one file per map
+manifest.webmanifest    installable app metadata
+sw.js                   offline cache
+icons/                  app icons
+```
+
+## Adding a scenario
+
+Create `js/scenarios/<id>.js` and add a `<script>` tag for it in `index.html` (before `engine.js`), plus the path in `sw.js`. The file assigns `SCEN.<id> = { ... }` with:
+
+| Field | Meaning |
+|---|---|
+| `id`, `title`, `era`, `year`, `blurb`, `intro` | Names and text |
+| `view` | SVG viewBox `[x, y, width, height]` for the map |
+| `land`, `sea`, `bg` | Colours and background SVG (coastlines, rivers, labels). Use classes `land`, `sea`, `river`, `ridge`, `coast`, `rl` (region label), `sl` (sea label) |
+| `fac` | Factions: `S` is the player, `N` local rulers, plus any of `A` and `M` (land powers), `D` (sea power), `E` (trading power). Each is `[short name, colour, full name]` |
+| `landPowers`, `seaPower`, `tradePower`, `rivals`, `capitals` | Roles of the factions |
+| `army`, `mix`, `fm`, `anger` | Army base size and growth per season, unit mix, strength multiplier, starting anger |
+| `coalitions` | Alliances that form against you: `{ n, a, b, at: [angerA, angerB], d }` |
+| `units`, `techNames`, `hillUnit` | Renamed units and techs; which unit gets the hill-assault bonus |
+| `ruler`, `goal` | Title and conquest goal: `{ forts, keys: [fort ids], crown, win }` |
+| `nodes` | Forts: `{ n, x, y, t, coast, i }` where `t` is `c` (town), `s` (sea fort), `p` (pass) or empty (hill fort) |
+| `roads`, `seaLanes` | Pairs of fort ids |
+| `init` | Starting owner, garrison and wall level per fort: `id: [owner, garrison, walls]` |
+| `start`, `startBuild`, `gold` | Your starting troops, buildings and treasury |
+
+Event text can use `{A}`, `{M}`, `{D}`, `{E}`, `{L}` and `{ruler}`, which are replaced by each map's names.
+
+Ideas for next maps: the Delhi Sultanate, Vijayanagara, the Ahoms, Ranjit Singh's Punjab.

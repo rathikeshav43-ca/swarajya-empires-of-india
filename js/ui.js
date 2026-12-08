@@ -1,0 +1,293 @@
+/* Swarajya interface: map, pan and zoom, command cards, side panel, menus and dialogs. */
+'use strict';
+let POP = null, MODE = null, SUB = null, DRAG = false, VB = null, VB0 = null, TECHSEL = null, PEND = [];
+
+/* ---------- view: pan and zoom ---------- */
+function setView() { $('#map').setAttribute('viewBox', `${VB.x} ${VB.y} ${VB.w} ${VB.h}`); }
+function fitView() { const v = SC.view; VB = { x: v[0], y: v[1], w: v[2], h: v[3] }; VB0 = { ...VB }; setView(); }
+function svgPt(cx, cy) { const s = $('#map'), p = s.createSVGPoint(); p.x = cx; p.y = cy; return p.matrixTransform(s.getScreenCTM().inverse()); }
+function clampView() { const mx = VB0.w * .25, my = VB0.h * .25; VB.x = clamp(VB.x, VB0.x - mx, VB0.x + VB0.w - VB.w + mx); VB.y = clamp(VB.y, VB0.y - my, VB0.y + VB0.h - VB.h + my); }
+function zoomAt(f, px, py) { const w = clamp(VB.w * f, VB0.w / 5, VB0.w * 1.2); const k = w / VB.w; VB.x = px - (px - VB.x) * k; VB.y = py - (py - VB.y) * k; VB.w = w; VB.h = VB.h * k; clampView(); setView(); placeCtx(); }
+function zoomCenter(f) { zoomAt(f, VB.x + VB.w / 2, VB.y + VB.h / 2); }
+function initPanZoom() {
+  const s = $('#map'), pts = new Map(); let start = null, pinch = null;
+  s.addEventListener('pointerdown', e => { s.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); DRAG = false; if (pts.size === 1) start = { x: e.clientX, y: e.clientY, vx: VB.x, vy: VB.y }; if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), w: VB.w }; } });
+  s.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const r = s.getBoundingClientRect(), sc = Math.max(VB.w / r.width, VB.h / r.height);
+    if (pts.size === 2 && pinch) { const [a, b] = [...pts.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); if (d > 0) { const c = svgPt((a.x + b.x) / 2, (a.y + b.y) / 2); zoomAt((pinch.w * pinch.d / d) / VB.w, c.x, c.y); DRAG = true; } return; }
+    if (pts.size === 1 && start) { const dx = e.clientX - start.x, dy = e.clientY - start.y; if (!DRAG && Math.hypot(dx, dy) < 7) return; DRAG = true; s.classList.add('drag'); VB.x = start.vx - dx * sc; VB.y = start.vy - dy * sc; clampView(); setView(); placeCtx(); }
+  });
+  const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (pts.size === 0) { start = null; s.classList.remove('drag'); } };
+  s.addEventListener('pointerup', up); s.addEventListener('pointercancel', up);
+  s.addEventListener('wheel', e => { e.preventDefault(); const p = svgPt(e.clientX, e.clientY); zoomAt(e.deltaY > 0 ? 1.15 : 1 / 1.15, p.x, p.y); }, { passive: false });
+  $('#zIn').onclick = () => zoomCenter(1 / 1.3); $('#zOut').onclick = () => zoomCenter(1.3); $('#zFit').onclick = () => { fitView(); placeCtx(); };
+}
+
+/* ---------- static layers ---------- */
+function drawStatic() {
+  const m = $('#mapw'); m.style.setProperty('--landc', SC.land); m.style.setProperty('--seac', SC.sea);
+  $('#bgL').innerHTML = `<rect x="${SC.view[0] - 2000}" y="${SC.view[1] - 2000}" width="${SC.view[2] + 4000}" height="${SC.view[3] + 4000}" class="${SC.seaLanes.length ? 'sea' : 'land'}"/><rect x="${SC.view[0]}" y="${SC.view[1]}" width="${SC.view[2]}" height="${SC.view[3]}" class="land"/>${SC.bg}`;
+  $('#roads').innerHTML = ROADS.map(([a, b]) => `<line class="road" x1="${F[a].x}" y1="${F[a].y}" x2="${F[b].x}" y2="${F[b].y}"/>`).join('') + SEAR.map(([a, b]) => `<line class="searoad" x1="${F[a].x}" y1="${F[a].y}" x2="${F[b].x}" y2="${F[b].y}"/>`).join('');
+}
+
+/* ---------- main render ---------- */
+function headerText() {
+  const m = mine(), c = S.cfg;
+  if (c.mode === 'conquest') return `Goal: ${SC.goal.forts} forts (${m.length}) incl. ${SC.goal.keys.map(k => `${F[k].n} ${S.nodes[k].o === 'S' ? '✓' : '✗'}`).join(' and ')}`;
+  if (c.mode === 'limited') return `Season ${S.turn} of ${c.limit} · score ${score()}`;
+  if (c.mode === 'score') return `Score ${score()} of ${c.target}`;
+  return `Endless · score ${score()}`;
+}
+function render() {
+  VIS = visMap();
+  $('#gWhen').textContent = `${season()} ${year()} · Season ${S.turn}`;
+  $('#gGoal').textContent = headerText() + (monsoon() ? ' · Monsoon: slow marches, weaker assaults' : '');
+  const canCrown = goalMet() && !S.crowned && (S.cfg.mode === 'conquest' || S.cfg.mode === 'endless');
+  const cb = $('#crownBtn'); cb.hidden = !canCrown; cb.textContent = SC.goal.crown;
+  const inc = income(), troops = troopNodes().reduce((a, k) => a + tot(S.nodes[k]), 0);
+  const chips = [['Hon', S.gold, inc.gold], ['Grain', S.grain, inc.grain], ['Loyalty', S.loy], ['Troops', troops], ['Forts', mine().length]];
+  if (ships()) chips.push(['Ships', ships()]);
+  if (S.cfg.mode !== 'conquest') chips.push(['Score', score()]);
+  $('#stats').innerHTML = chips.map(([l, v, d]) => `<div>${l}<b>${v}${d !== undefined ? ` <small style="color:${d >= 0 ? 'var(--ok)' : 'var(--red)'}">${sgn(d)}</small>` : ''}</b></div>`).join('');
+  const dots = { diplo: powers().some(f => alive(f) && S.anger[f] >= 60) || Object.values(S.coal).some(Boolean), intel: spiesIdle() > 0, reform: !S.ref.cur && REF.some(x => !has(x.k) && techOpen(x) && S.gold >= x.c && (!x.need || x.need())), alerts: threats().some(t => t.eta <= 2) };
+  $$('[data-pop]').forEach(b => { b.classList.toggle('on', POP === b.dataset.pop); const d = b.querySelector('.dot'); if (dots[b.dataset.pop] && !d) b.insertAdjacentHTML('beforeend', '<span class="dot"></span>'); else if (!dots[b.dataset.pop] && d) d.remove(); });
+  renderMap(); infoPanel(); kingPanel(); powPanel();
+  $('#recent').innerHTML = S.log.slice(0, 6).map(([m, c]) => `<div class="${c}">${m}</div>`).join('');
+  const h = $('#hint'); if (MODE) { h.hidden = false; h.innerHTML = `<span>Marching from ${F[MODE].n}: tap a glowing fort${S.nodes[MODE].u.cav ? ' (blue rings: cavalry only, two roads)' : ''}</span><button class="btn" id="hc">Cancel</button>`; $('#hc').onclick = () => { MODE = null; render(); }; } else h.hidden = true;
+  ctxMenu(); renderPop(); flushPending();
+}
+function renderMap() {
+  const tg = MODE ? targets(MODE) : { one: [], two: [] }, TH = threats();
+  $('#marches').innerHTML =
+    Object.entries(S.sieges).map(([to, from]) => `<line class="siege" x1="${F[from].x}" y1="${F[from].y}" x2="${F[to].x}" y2="${F[to].y}"/>`).join('') +
+    TH.filter(x => !x.sea).map(x => `<polyline class="march" points="${x.path.map(k => `${F[k].x},${F[k].y}`).join(' ')}" stroke="${FAC[x.a.f][1]}" stroke-width="2" stroke-dasharray="2 6" opacity=".7"/>`).join('') +
+    S.armies.filter(a => a.next && knownArmy(a)).map(a => { const p = F[a.at], q = F[a.next]; const dx = q.x - p.x, dy = q.y - p.y, L = Math.hypot(dx, dy) || 1; return `<line class="march" stroke="${FAC[a.f][1]}" x1="${p.x + dx / L * 16}" y1="${p.y + dy / L * 16}" x2="${q.x - dx / L * 20}" y2="${q.y - dy / L * 20}" marker-end="url(#ah)"/>`; }).join('') +
+    (S.sea && SC.seaPower ? `<line class="march" stroke="${FAC[SC.seaPower][1]}" x1="${F[CAP[SC.seaPower]].x}" y1="${F[CAP[SC.seaPower]].y}" x2="${F[S.sea.t].x - 8}" y2="${F[S.sea.t].y + 10}" marker-end="url(#ah)"/>` : '');
+  $('#nodes').innerHTML = Object.keys(F).map(id => {
+    const f = F[id], n = S.nodes[id], col = FAC[n.o][1], v = VIS[id] || 0;
+    const glyph = f.t === 'c' ? '<rect x="-6" y="-6" width="12" height="12" rx="2" fill="#141c18" opacity=".55"/>' : f.t === 's' ? '<path d="M-7 2 q3.5 -4 7 0 t7 0" stroke="#141c18" stroke-width="2.2" fill="none"/>' : f.t === 'p' ? '<path d="M-7 -6 L-2 6 M7 -6 L2 6" stroke="#141c18" stroke-width="2.4"/>' : '<path d="M-7 5 L0 -7 L7 5Z" fill="#141c18" opacity=".6"/>';
+    const walls = n.lv.walls ? `<circle r="${14 + n.lv.walls * 1.5}" fill="none" stroke="${col}" stroke-width="1.5" opacity=".55"/>` : '';
+    let tok = '';
+    const t = tot(n);
+    if (t) { const ready = sumU(n.u) > 0, hpAvg = avgHp(n), tired = (n.fat || 0) >= 50; tok = `<g class="tok" transform="translate(17 -17)"><rect x="-16" y="-10" width="32" height="18" rx="5" fill="${ready ? '#f28a2e' : '#7a4a22'}" stroke="${tired ? '#ff5a3a' : '#141c18'}" stroke-width="${tired ? 2.5 : 1.5}"/><text y="4" fill="#1d1208">${t}</text><rect x="-14" y="9" width="28" height="3" rx="1.5" fill="#2a1a10"/><rect x="-14" y="9" width="${28 * hpAvg / 100}" height="3" rx="1.5" fill="${hpAvg > 70 ? '#7cc48a' : hpAvg > 40 ? '#e6bd55' : '#e0603f'}"/></g>`; }
+    if (n.o !== 'S') tok += `<text class="g" y="40" text-anchor="middle">${v === 2 ? n.g + ' men' : v === 1 ? '~' + Math.max(10, Math.round(n.g / 10) * 10) : '?'}</text>`;
+    else if (n.mor < 35) tok += `<g class="tok" transform="translate(16 14)"><circle r="8" fill="#e6bd55" stroke="#141c18" stroke-width="1.5"/><text y="4" fill="#1d1208">!</text></g>`;
+    const spy = S.spies[id] ? '<g class="tok" transform="translate(-17 -17)"><circle r="8" fill="#141c18" stroke="#e6bd55" stroke-width="1.5"/><circle r="3" fill="#e6bd55"/></g>' : '';
+    const ar = v ? armiesAt(id).map((a, j) => `<g class="tok" transform="translate(${-21 - j * 8} ${14 + j * 6})"><path d="M-12 -10 h24 v10 q0 10 -12 14 q-12 -4 -12 -14z" fill="${v === 2 ? FAC[a.f][1] : '#5a5f5a'}" stroke="${(a.fat || 0) >= 50 ? '#ffb366' : '#0c120e'}" stroke-width="1.5"/><text y="4" fill="#fff">${v === 2 ? men(a) : '?'}</text></g>`).join('') : '';
+    const th = TH.filter(x => x.t === id).sort((a, b) => a.eta - b.eta)[0];
+    const warn = th ? `<g class="tok" transform="translate(-19 -19)"><path d="M0 -11 L11 8 H-11Z" fill="#e0603f" stroke="#141c18" stroke-width="1.5"/><text y="6" fill="#fff">${th.eta}</text></g>` : '';
+    let odds = '', ring = '';
+    const one = tg.one.includes(id), two = tg.two.includes(id);
+    if (one || two) {
+      ring = one ? '<circle class="ring" r="22"/>' : '<circle class="ring2" r="22"/>';
+      const src = S.nodes[MODE], u = two ? { ...Z(), cav: src.u.cav } : src.u;
+      if (hostileTo(id)) { const fg = armiesAt(id).reduce((x, y) => x + y.u.gun, 0); const pc = Math.round(winP(atkStr(u, src.hp, (src.fat || 0) + (two ? 22 : 12), true, fg, id), enemyDef(id)) * 100); odds = `<g class="tok" transform="translate(0 -33)"><rect x="-21" y="-10" width="42" height="18" rx="9" fill="${pc >= 60 ? '#2f7a45' : pc >= 30 ? '#a2742a' : '#9b3a2a'}" stroke="#0c120e"/><text y="4" fill="#fff">${two ? ' ' : ''}${pc}%</text>${two ? '<text x="-13" y="4" fill="#fff">2</text>' : ''}</g>`; }
+      else odds = `<g class="tok" transform="translate(0 -33)"><rect x="-15" y="-10" width="30" height="18" rx="9" fill="${two ? '#3a5a8a' : '#4a6a52'}" stroke="#0c120e"/><text y="4" fill="#fff">${two ? '2' : '→'}</text></g>`;
+    }
+    return `<g class="node" data-f="${id}" transform="translate(${f.x} ${f.y})" tabindex="0" role="button" aria-label="${f.n}, ${FAC[n.o][0]}"><rect x="-26" y="-22" width="52" height="56" rx="10" fill="transparent"/>${ring}${S.sel === id || MODE === id ? '<circle class="sel" r="17"/>' : ''}${walls}<circle r="12" fill="${col}" stroke="#0c120e" stroke-width="2"/>${glyph}<text y="28" text-anchor="middle">${f.n}</text>${tok}${ar}${spy}${warn}${odds}</g>`;
+  }).join('');
+  $$('.node').forEach(el => { const go = e => { if (e) e.stopPropagation(); if (DRAG) return; clickNode(el.dataset.f); }; el.onclick = go; el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); clickNode(el.dataset.f); } }; });
+  $('#legend').innerHTML = Object.entries(FAC).map(([k, v]) => `<span class="${S.dead[k] ? 'dead' : ''}"><i style="background:${v[1]}"></i>${v[0]}</span>`).join('') + '<span>Tag: your troops, bar = health, red edge = tired · ⚠n: enemy arrives in n seasons · ! = unrest · dotted orange = siege</span>';
+}
+const avgHp = n => { const all = nodeU(n), t = sumU(all); if (!t) return 100; return Math.round(UN.reduce((a, x) => a + all[x.k] * (n.hp[x.k] ?? 100), 0) / t); };
+
+/* ---------- map command card ---------- */
+function intelLine(id) {
+  const n = S.nodes[id], v = VIS[id] || 0, ar = armiesAt(id);
+  if (v === 2) return `Garrison ${n.g}, walls ${n.lv.walls}. Defence about ${Math.round(enemyDef(id))}.${ar.length ? ' ' + ar.map(a => `${FAC[a.f][0]} army: ${comp(a)} (health ${Math.round(a.hp ?? 100)}%, fatigue ${Math.round(a.fat || 0)}).`).join(' ') : ''}`;
+  if (v === 1) return `Rumours: roughly ${Math.max(10, Math.round(n.g / 10) * 10)} men${ar.length ? ', and an army nearby' : ''}.`;
+  return 'Out of sight.';
+}
+function ctxMenu() {
+  const c = $('#ctx'); if (!S.sel || MODE) { c.hidden = true; return; }
+  const id = S.sel, f = F[id], n = S.nodes[id];
+  let h = `<div class="ch"><b>${f.n}</b><span style="color:${FAC[n.o][1]}">${FAC[n.o][0]}</span><button class="x" data-c="close" aria-label="Close">×</button></div>`;
+  if (n.o === 'S') {
+    const ready = sumU(n.u), tabs = [['orders', 'Orders'], ['rec', 'Recruit'], ['bld', 'Build' + (n.built === S.turn ? ' ✓' : '')], ['gov', 'Govern' + (n.mor < 35 ? ' !' : '')]];
+    const sub = SUB || 'orders';
+    h += `<div class="tabs">${tabs.map(([k, l]) => `<button class="btn sm ${sub === k ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>`;
+    if (sub === 'orders') {
+      h += `<p class="cs">${tot(n) ? `${compU(nodeU(n))}. Health ${avgHp(n)}%, fatigue ${Math.round(n.fat || 0)}.` : 'No troops here.'} Morale <span class="meter"><b style="width:${n.mor}%;background:${n.mor >= 60 ? 'var(--ok)' : n.mor >= 35 ? 'var(--gold)' : 'var(--red)'}"></b></span> ${n.mor}</p>`;
+      h += `<div class="cb"><button class="btn sm pri" data-c="march" ${ready ? '' : 'disabled'}>${ready ? `March / attack (${ready} ready)` : 'All troops resting'}</button></div>`;
+      if (n.u.gun) { const tg = ADJ[id].filter(k => hostileTo(k)); if (tg.length) h += `<p class="cs">Cannon in range:</p><div class="cb">${tg.map(k => `<button class="btn sm" data-bomb="${k}">Bombard ${F[k].n}</button>`).join('')}</div>`; }
+      const sg = Object.entries(S.sieges).filter(([, fr]) => fr === id); if (sg.length) h += `<p class="cs" style="color:var(--saf2)">Besieging ${sg.map(([t]) => F[t].n).join(', ')}.</p>`;
+    }
+    if (sub === 'rec') h += UN.map(x => { const cp = x.cap(n, id), left = cp - n.rec[x.k]; return `<div class="rr"><span>${x.n}<small>${cp ? `${n.rec[x.k]}/${cp} this season · ${x.tip}` : x.rq}</small></span><button class="btn sm" data-u="${x.k}" ${!cp || left < x.per || S.gold < uc(x) ? 'disabled' : ''}>+${x.per} · ${uc(x)}</button></div>`; }).join('') + '<p class="cs">Recruits rest one season before they can march.</p>';
+    if (sub === 'bld') h += BLD.filter(x => !x.coast || f.coast).map(x => { const L = n.lv[x.k], cst = bCost(x, L); return `<div class="rr"><span>${x.n} <span class="lv">${'◆'.repeat(L)}${'◇'.repeat(x.max - L)}</span><small>${x.d}</small></span>${L < x.max ? `<button class="btn sm" data-b="${x.k}" ${S.gold < cst || n.built === S.turn ? 'disabled' : ''}>${cst} hon</button>` : '<span class="inc">Max</span>'}</div>`; }).join('') + (n.built === S.turn ? '<p class="cs">One project per fort per season.</p>' : '');
+    if (sub === 'gov') {
+      const done = n.gov === S.turn;
+      h += `<p class="cs">Morale ${n.mor}. Below 40 the fort yields half its hon; below 25 the people may rise up unless a strong garrison holds them down. Morale drifts toward kingdom loyalty (${S.loy}); a garrison of 20+ helps, an empty fort hurts, high taxes hurt.</p>`;
+      h += [['fest', 'Hold a festival', '+12 morale · 25 hon', S.gold < 25], ['patrol', 'Patrol the villages', '+10 morale · uses all ready troops here this season', sumU(n.u) < 10], ['remit', 'Remit taxes for a season', '+10 morale · this fort yields nothing next season', false]].map(([k, l, d, dis]) => `<div class="rr"><span>${l}<small>${d}</small></span><button class="btn sm" data-g="${k}" ${done || dis ? 'disabled' : ''}>Do it</button></div>`).join('') + (done ? '<p class="cs">One governing act per fort per season.</p>' : '');
+    }
+  } else {
+    const hostile = hostileTo(id);
+    const src = hostile ? ADJ[id].filter(k => sumU(S.nodes[k].u) > 0 && (S.nodes[k].o === 'S' || tot(S.nodes[k]) > 0)) : [];
+    const cavSrc = hostile ? Object.keys(S.nodes).filter(k => S.nodes[k].u.cav > 0 && !src.includes(k) && targets(k).two.includes(id)) : [];
+    h += `<p class="cs">${intelLine(id)}</p>`;
+    if (src.length || cavSrc.length) h += `<div class="cb">${src.map(k => `<button class="btn sm pri" data-atk="${k}">Attack from ${F[k].n}</button>`).join('')}${cavSrc.map(k => `<button class="btn sm" data-ride="${k}">Cavalry ride from ${F[k].n}</button>`).join('')}</div>`;
+    const guns = hostile ? ADJ[id].filter(k => S.nodes[k].u.gun > 0) : []; if (guns.length) h += `<div class="cb">${guns.map(k => `<button class="btn sm" data-bfrom="${k}">Bombard from ${F[k].n}</button>`).join('')}</div>`;
+    if (hostile) { const sieg = S.sieges[id]; const can = ADJ[id].filter(k => tot(S.nodes[k]) > 0 && (S.nodes[k].o === 'S')); if (sieg) h += `<div class="cb"><button class="btn sm" data-siege="${sieg}">Lift the siege (from ${F[sieg].n})</button></div>`; else if (can.length) h += `<div class="cb">${can.map(k => `<button class="btn sm" data-siege="${k}">Besiege from ${F[k].n}</button>`).join('')}</div>`; }
+    h += `<div class="cb">${S.spies[id] ? '' : `<button class="btn sm" data-c="spy" ${spiesIdle() < 1 ? 'disabled' : ''}>${spiesIdle() < 1 ? 'No idle spy' : 'Send spy'}</button>`}${n.o === 'N' && ADJ[id].some(k => S.nodes[k].o === 'S') ? `<button class="btn sm" data-c="win" ${envoyLeft() < 1 || S.gold < 60 || S.anger.L >= 50 ? 'disabled' : ''}>Win over its lord (60 hon, an envoy)</button>` : ''}</div>`;
+    if (hostile && !src.length && !cavSrc.length && !guns.length) h += '<p class="cs">None of your ready troops can reach it this season.</p>';
+    if (tot(n) > 0) { const ready = sumU(n.u); h += `<p class="cs" style="color:var(--saf2)">Your troops are guests here: ${compU(nodeU(n))}.</p><div class="cb"><button class="btn sm pri" data-c="march" ${ready ? '' : 'disabled'}>${ready ? `March / attack (${ready})` : 'Guests resting'}</button></div>`; }
+    const ag = agentAt(id);
+    if (ag) h += `<p class="cs" style="color:var(--gold);margin-top:8px"><b>${ag.name}</b> is inside · loyalty ${ag.loy}, skill ${ag.skill}${ag.acted === S.turn ? ' · already acted this season' : ''}</p>` + MISS.filter(m => !m.ok || m.ok(n, id)).map(m => `<div class="rr"><span>${m.n}<small>${m.d} · success ${Math.round(mChance(m, ag, n) * 100)}% · caught ${Math.round(mDetect(ag, n, true) * 100)}%+</small></span><button class="btn sm" data-ms="${m.k}" ${ag.acted === S.turn ? 'disabled' : ''}>Go</button></div>`).join('');
+  }
+  c.innerHTML = h; c.hidden = false; placeCtx();
+  const on = (sel, fn) => c.querySelectorAll(sel).forEach(b => b.onclick = e => { e.stopPropagation(); fn(b); });
+  on('[data-c]', b => { const a = b.dataset.c; if (a === 'close') { S.sel = null; SUB = null; } else if (a === 'march') { MODE = id; SUB = null; } else if (a === 'spy') sendAgent(id); else if (a === 'win') { S.gold -= 60; S.envoyN++; const g0 = n.g; n.o = 'S'; n.g = 0; n.mor = 55; addTroops(n, { inf: Math.round(g0 / 2) }); S.anger.L = Math.max(0, S.anger.L - 5); log(`The lord of ${f.n} joins you, bringing ${Math.round(g0 / 2)} men.`, 'g'); checkPowers(); } after(); });
+  on('[data-tab]', b => { SUB = b.dataset.tab; after(); });
+  on('[data-atk]', b => moveDialog(b.dataset.atk, id, false));
+  on('[data-ride]', b => moveDialog(b.dataset.ride, id, true));
+  on('[data-bomb]', b => { bombard(id, b.dataset.bomb); after(); });
+  on('[data-bfrom]', b => { bombard(b.dataset.bfrom, id); after(); });
+  on('[data-siege]', b => { layOrLiftSiege(b.dataset.siege, id); after(); });
+  on('[data-ms]', b => { runMission(id, b.dataset.ms); after(); });
+  on('[data-u]', b => { const U = UN.find(z => z.k === b.dataset.u); S.gold -= uc(U); addTroops(n, { [U.k]: U.per }, null, n.fat); n.rec[U.k] += U.per; log(`${U.per} ${U.s} recruited at ${f.n}.`); after(); });
+  on('[data-b]', b => { const B = BLD.find(z => z.k === b.dataset.b); S.gold -= bCost(B, n.lv[B.k]); n.lv[B.k]++; n.built = S.turn; log(`${B.n} at ${f.n} raised to level ${n.lv[B.k]}.`); after(); });
+  on('[data-g]', b => { govern(id, b.dataset.g); after(); });
+}
+function placeCtx() {
+  const c = $('#ctx'); if (c.hidden || !S || !S.sel) return; if (matchMedia('(max-width:700px)').matches) { c.style.left = ''; c.style.top = ''; return; }
+  const f = F[S.sel], s = $('#map'), pt = s.createSVGPoint(); pt.x = f.x; pt.y = f.y; const sp = pt.matrixTransform(s.getScreenCTM()), R = $('#mapw').getBoundingClientRect();
+  const x = sp.x - R.left, y = sp.y - R.top, W = c.offsetWidth, Hh = c.offsetHeight;
+  c.style.left = clamp(x - W / 2, 6, R.width - W - 6) + 'px'; c.style.top = clamp(y + 30 + Hh < R.height ? y + 30 : y - Hh - 26, 6, Math.max(6, R.height - Hh - 6)) + 'px';
+}
+function clickNode(id) {
+  if (MODE) { const tg = targets(MODE); if (tg.one.includes(id)) { moveDialog(MODE, id, false); return; } if (tg.two.includes(id)) { moveDialog(MODE, id, true); return; } MODE = null; }
+  POP = null; if (S.sel !== id) SUB = null; S.sel = S.sel === id ? null : id; render();
+}
+function after() { render(); save(); checkEnd(); }
+
+/* ---------- side panel ---------- */
+function infoPanel() {
+  const b = $('#info'), id = S.sel;
+  if (!id) { b.innerHTML = `<h4>${SC.title}</h4><p>Tap any fort. Its orders open beside it: march, attack, recruit, build, govern, bombard, besiege, send a spy.</p><p class="inc">Drag to pan, pinch or scroll to zoom. Kingdom-wide decisions are in the top bar; this panel shows the numbers behind them.</p>`; return; }
+  const f = F[id], n = S.nodes[id], v = VIS[id] || 0;
+  if (n.o === 'S') {
+    const all = nodeU(n), raw = uStr(all, 'd', 0, n.hp);
+    b.innerHTML = `<h4>${f.n}<span class="inc">Yours · morale ${n.mor}</span></h4><p class="inc">${f.i}</p>
+    <table class="bk"><tr><td><b>Troops</b></td><td>ready</td><td>resting</td><td>health</td></tr>${UN.map(x => `<tr><td>${x.n}</td><td>${n.u[x.k]}</td><td>${n.t[x.k]}</td><td>${tot(n) && all[x.k] ? Math.round(n.hp[x.k]) + '%' : '–'}</td></tr>`).join('')}<tr><td>Fatigue</td><td></td><td></td><td>${Math.round(n.fat || 0)}</td></tr></table>
+    <table class="bk" style="margin-top:8px"><tr><td><b>Defence</b></td><td></td></tr><tr><td>Troops (after wounds)</td><td>${Math.round(raw)}</td></tr><tr><td>Militia from walls</td><td>+${n.lv.walls * 5}</td></tr><tr><td>Walls ${n.lv.walls}${f.t === 'c' ? '' : f.t === 'p' ? ' + narrow pass' : ' + hilltop'}</td><td>×${defMul(id).toFixed(2)}</td></tr><tr><td>Loyalty</td><td>×${moraleMul().toFixed(2)}</td></tr><tr><td>Fatigue</td><td>×${fatM(n.fat).toFixed(2)}</td></tr><tr class="tot"><td>Total</td><td>${Math.round(playerDef(id))}</td></tr></table>
+    <table class="bk" style="margin-top:8px"><tr><td><b>Yields</b></td><td></td></tr><tr><td>Hon (before tax)</td><td>${(f.t === 'c' ? 10 : 6) + n.lv.market * (has('guilds') ? 8 : 5)}${n.mor < 40 ? ' (halved: unrest)' : ''}</td></tr><tr><td>Grain</td><td>${3 + n.lv.fields * (has('survey') ? 6 : 4)}</td></tr><tr><td>Buildings</td><td>${BLD.filter(x => n.lv[x.k]).map(x => `${x.n} ${n.lv[x.k]}`).join(', ') || 'none'}</td></tr></table>`;
+    return;
+  }
+  let h = `<h4>${f.n}<span class="inc" style="color:${FAC[n.o][1]}">${FAC[n.o][0]}</span></h4><p class="inc">${f.i}</p>`;
+  if (v === 2) h += `<table class="bk"><tr><td>Garrison</td><td>${n.g}</td></tr><tr><td>Walls${f.t === 'c' ? '' : f.t === 'p' ? ' + pass' : ' + hilltop'}</td><td>×${defMul(id).toFixed(2)}</td></tr>${armiesAt(id).map(a => `<tr><td>${FAC[a.f][0]} army<br><span class="inc">${comp(a)} · health ${Math.round(a.hp ?? 100)}% · fatigue ${Math.round(a.fat || 0)}${a.next ? ` → ${F[a.next].n}` : ''}</span></td><td>${Math.round(aStr(a, 'd'))}</td></tr>`).join('')}<tr class="tot"><td>Total defence</td><td>${Math.round(enemyDef(id))}</td></tr></table>`;
+  else h += `<p>${intelLine(id)}</p><p class="inc">Build a watchtower nearby or send a spy to see its exact strength.</p>`;
+  if (S.sieges[id]) h += `<p class="inc" style="color:var(--saf2)">Under siege from ${F[S.sieges[id]].n}: its garrison starves each season.</p>`;
+  if (S.spies[id]) { h += `<p class="inc" style="color:var(--gold)">Spy inside until ${whenOf(S.spies[id])}.</p>`; if (Object.values(CAP).includes(id)) { const fk = n.o, an = S.anger[AK[fk]]; h += `<p class="inc" style="color:var(--gold)">Court secrets: anger ${an}. ${an >= 60 ? (S.cd[fk] ? `Next army ready in ${S.cd[fk]} season(s).` : 'An army can march at once.') : 'No war plans while anger stays under 60.'}</p>`; } }
+  if (tot(n)) h += `<p class="inc" style="color:var(--saf2)">Your guests here: ${compU(nodeU(n))}, health ${avgHp(n)}%, fatigue ${Math.round(n.fat || 0)}.</p>`;
+  b.innerHTML = h;
+}
+function kingPanel() {
+  const i = income(), row = (l, v, c) => `<tr><td>${l}</td><td class="${c || ''}">${v}</td></tr>`;
+  $('#kingInfo').innerHTML = `<h4>Kingdom accounts<span class="inc">per season</span></h4>
+  <table class="bk">${row('Forts and towns', i.base)}${i.unrest ? row('Lost to unrest', `−${i.unrest}`, 'neg') : ''}${row('Tax rate', `×${i.taxM}`)}${i.refM !== 1 ? row('Reforms', `×${i.refM.toFixed(2)}`) : ''}${i.leakAmt ? row('Lost to land grants', `−${i.leakAmt}`, 'neg') : ''}${row('Trade', `+${i.trade}`, 'pos')}${i.debt ? row(`Loan repayment (${S.debt} left)`, `−${i.debt}`, 'neg') : ''}<tr class="tot"><td>Hon</td><td>${sgn(i.gold)}</td></tr></table>
+  <table class="bk" style="margin-top:8px">${row('Village farms', `+${i.gb}`)}${row('Fields and tanks', `+${i.fld}`)}${UN.filter(x => i.upk[x.k] > 0).map(x => row(`Feeding ${x.n.toLowerCase()}`, `−${Math.round(i.upk[x.k] * 10) / 10}`, 'neg')).join('')}<tr class="tot"><td>Grain</td><td>${sgn(i.grain)}</td></tr></table>
+  <p class="inc" style="margin:8px 0 0">Loyalty ${S.loy}: battle strength ×${moraleMul().toFixed(2)}. ${['Low taxes: +2 a season.', 'Normal taxes.', 'High taxes: −3 a season.'][S.tax]} Below 25, soldiers desert.</p>`;
+}
+function powPanel() {
+  const cs = Object.entries(COAL).filter(([k]) => S.coal[k]);
+  $('#powInfo').innerHTML = `<h4>Powers<span class="inc">anger</span></h4><div class="ang">${powers().map(f => { const nm = f === 'L' ? FAC.N[0] : FAC[f][0]; if (!alive(f)) return `<span class="dead">${nm}</span><i></i><span class="inc">gone</span>`; const v = S.anger[f], col = v >= 80 ? '#ff3b2f' : v >= 60 ? '#e0603f' : v >= 40 ? '#d6a24a' : '#7cc48a'; return `<span>${nm}${S.treaty[f] ? ' ⚖' : ''}</span><i class="live"><b style="width:${v}%;background:${col}"></b></i><span>${v}</span>`; }).join('')}</div>
+  <p class="inc" style="margin:6px 0 0">Past 60: counter-attacks. Past 80: all-out war. ⚖ = treaty.</p>${cs.length ? `<p class="inc" style="color:var(--red);margin:6px 0 0"><b>Allied against you:</b> ${cs.map(([, c]) => c.n).join(', ')}.</p>` : ''}`;
+}
+
+/* ---------- top-bar menus ---------- */
+function treatyBtns(f) {
+  const t = S.treaty[f], a = S.anger[f], no = envoyLeft() < 1; let h = '<span class="cb">';
+  if (t === 0) h += `<button class="btn sm" data-tr="${f}:1" ${no || a >= 35 || S.gold < tCost(50) ? 'disabled' : ''} title="Needs anger below 35">Peace (${tCost(50)})</button>`;
+  if (t === 1) h += `<button class="btn sm" data-tr="${f}:2" ${no || a >= 25 || S.gold < tCost(80) ? 'disabled' : ''} title="Needs anger below 25">Military access (${tCost(80)})</button>`;
+  if (t > 0) h += `<button class="btn sm" data-tr="${f}:0">Renounce</button>`;
+  return h + '</span>';
+}
+function renderPop() {
+  const p = $('#pop'); if (!POP) { p.hidden = true; return; } let t = '', h = '';
+  if (POP === 'treasury') {
+    t = 'Treasury'; const i = income();
+    h = `<p class="inc">Tax rate</p><div class="seg">${['Low', 'Normal', 'High'].map((x, k) => `<button class="btn sm ${S.tax === k ? 'on' : ''}" data-tax="${k}">${x}</button>`).join('')}</div>
+    <p class="inc" style="margin-top:6px">Low: ×0.7 hon, +2 loyalty and +1 fort morale a season. High: ×1.35 hon, −3 loyalty and −2 fort morale a season.</p>
+    <div class="dr"><span>Sell grain<br><small>You have ${S.grain}. 50 grain fetches 30 hon.</small></span><button class="btn sm" data-sell ${S.grain < 50 ? 'disabled' : ''}>Sell 50</button></div>
+    <div class="dr"><span>Buy grain<br><small>40 hon buys 40 grain.</small></span><button class="btn sm" data-buy ${S.gold < 40 ? 'disabled' : ''}>Buy 40</button></div>
+    <div class="dr"><span>This season<br><small>${sgn(i.gold)} hon, ${sgn(i.grain)} grain${S.debt ? ` · loan: ${S.debt} repayments left` : ''}</small></span></div>`;
+  } else if (POP === 'diplo') {
+    t = 'Diplomacy';
+    h = `<p class="inc">${envoyLeft() < 1 ? 'Your envoys have all left this season.' : `${envoyLeft()} envoy${envoyLeft() > 1 ? 's' : ''} available. Gifts worth 30 hon lower anger by 15; treaties also take an envoy.`}${Object.keys(RIV).length ? ` ${Object.keys(RIV).map(k => FAC[k][0]).join(' and ')} resent whoever courts the other.` : ''}</p>` +
+      powers().filter(alive).map(f => { const v = S.anger[f]; return `<div class="dr"><span><b>${FULL[f]}</b><br><small>Anger ${v} · ${v >= 80 ? 'at war' : v >= 60 ? 'counter-attacking' : v >= 40 ? 'hostile' : v >= 20 ? 'wary' : 'friendly'}${RIV[f] && alive(RIV[f]) ? ` · ${FAC[RIV[f]][0]} +5 if courted` : ''}${f !== 'L' ? ` · <b>${TREATY[S.treaty[f]]}</b>` : ''}</small>${f !== 'L' ? treatyBtns(f) : ''}</span><button class="btn sm" data-env="${f}" ${envoyLeft() < 1 || S.gold < 30 ? 'disabled' : ''}>Envoy</button></div>`; }).join('') +
+      (Object.keys(S.dead).length ? `<p class="inc" style="margin-top:8px">Destroyed: ${Object.keys(S.dead).map(f => `${FULL[f]} (${whenOf(S.dead[f])})`).join(', ')}.</p>` : '') +
+      `<p class="inc" style="margin-top:8px">Peace (anger under 35): their armies leave you alone and anger cools faster. Military access (under 25): your troops may enter and cross their forts. Treaties collapse at anger 50; breaking one yourself shames you before every court.</p><p class="inc">${Object.values(COAL).map(c => `<b style="color:${Object.entries(COAL).some(([k, cc]) => cc === c && S.coal[k]) ? 'var(--red)' : 'var(--mute)'}">${c.n}</b>: ${c.d}`).join('<br>')}</p>`;
+  } else if (POP === 'intel') {
+    t = 'Spy network'; const cost = has('spyschool') ? 25 : 40;
+    h = `<div class="dr"><span>${spiesIdle()} idle of ${S.agents.length} agents<br><small>Up to 4. Tap an enemy fort to send one in; once inside, its card offers missions.</small></span><button class="btn sm" data-hire ${S.gold < cost || S.agents.length >= 4 ? 'disabled' : ''}>Hire (${cost})</button></div>` +
+      S.agents.map(a => `<div class="dr"><span><b>${a.name}</b><br><small>Loyalty ${a.loy} · Skill ${a.skill} · ${a.at ? `in ${F[a.at].n} until ${whenOf(a.until)}` : 'idle'}</small></span>${a.at ? `<span><button class="btn sm" data-go="${a.at}">Show</button> <button class="btn sm" data-recall="${a.id}">Recall</button></span>` : ''}</div>`).join('') +
+      '<p class="inc" style="margin-top:6px">Skill raises success and lowers the chance of capture, and grows with each success. A captured agent with low loyalty may confess who sent him.</p>';
+  } else if (POP === 'reform') {
+    t = 'Tech tree'; const r = S.ref, sel = REF.find(x => x.k === TECHSEL);
+    h = `<p class="inc">${r.cur ? `Researching <b style="color:var(--ink)">${REF.find(z => z.k === r.cur).n}</b>: ${r.left} season${r.left > 1 ? 's' : ''} left.` : 'Pick a tech: pay now and it takes effect after a few seasons. Each tier needs one tech from the tier before it.'}</p>
+    <div class="tree">${Object.entries(CATS).map(([c, cn]) => `<div class="tcol"><b>${cn}</b>${[1, 2, 3].map(tr => `<div class="tier">${REF.filter(x => x.cat === c && x.tier === tr).map(x => { const st = has(x.k) ? 'done' : r.cur === x.k ? 'cur' : techOpen(x) ? 'open' : 'lock'; return `<button class="tech ${st} ${TECHSEL === x.k ? 'sel' : ''}" data-ts="${x.k}"><span>${'I'.repeat(tr)}</span>${x.n}</button>`; }).join('')}</div>`).join('')}</div>`).join('')}</div>`;
+    if (sel) { const ok = !r.cur && !has(sel.k) && techOpen(sel) && S.gold >= sel.c && (!sel.need || sel.need()); h += `<div class="dr" style="margin-top:8px"><span><b>${sel.n}</b> <span class="inc">${CATS[sel.cat]} · tier ${sel.tier}</span><br><small>${sel.d} ${sel.c} hon, ${sel.t} seasons.${!techOpen(sel) ? ' Locked: research a lower tier first.' : ''}${sel.need && !sel.need() ? ' Not possible right now.' : ''}</small></span>${has(sel.k) ? '<span class="inc">In force</span>' : `<button class="btn sm pri" data-r="${sel.k}" ${ok ? '' : 'disabled'}>Research</button>`}</div>`; }
+  } else if (POP === 'alerts') {
+    t = 'Threats'; const th = threats();
+    h = th.length ? th.sort((x, y) => x.eta - y.eta).map(x => {
+      if (x.sea) return `<div class="dr"><span><b style="color:${FAC[SC.seaPower][1]}">${FAC[SC.seaPower][0]} fleet</b> → ${F[x.t].n}<br><small>${x.men} men land next season. Your defence there: ${Math.round(playerDef(x.t, true))}.</small></span><button class="btn sm" data-go="${x.t}">Show</button></div>`;
+      const atk = Math.round(aStr(x.a, 'a', nodeU(S.nodes[x.t]).gun)), df = Math.round(playerDef(x.t, false, x.a.u.gun));
+      return `<div class="dr"><span><b style="color:${FAC[x.a.f][1]}">${FAC[x.a.f][0]} army</b> → ${F[x.t].n} in ${x.eta} season${x.eta > 1 ? 's' : ''}<br><small>${comp(x.a)}, fatigue ${Math.round(x.a.fat || 0)}. Attack about ${atk} vs your defence ${df}: <b style="color:${atk > df ? 'var(--red)' : 'var(--ok)'}">${atk > df ? 'likely to fall' : 'should hold'}</b>. Route: ${x.path.map(k => F[k].n).join(' → ')}.</small></span><button class="btn sm" data-go="${x.t}">Show</button></div>`;
+    }).join('') : '<p class="inc">No known armies are marching on you. Armies out of sight can still surprise you: watchtowers, spies and the codebreakers tech extend your warning.</p>';
+  } else if (POP === 'log') { t = 'Chronicle'; h = `<div class="log">${S.log.map(([m, c]) => `<div class="${c}">${m}</div>`).join('')}</div>`; }
+  else if (POP === 'menu') {
+    t = 'Menu';
+    h = `<p class="inc">${SC.title} · ${DIFF[S.cfg.diff].n} · ${MODES[S.cfg.mode].n}${S.cfg.mode === 'limited' ? ` (${S.cfg.limit} seasons)` : S.cfg.mode === 'score' ? ` (target ${S.cfg.target})` : ''}. Saved automatically in this browser.</p>
+    <div class="mbtns"><button class="btn" data-m="how">How to play</button><button class="btn" data-m="home">Main menu</button><button class="btn" data-m="restart">Restart this campaign</button></div>`;
+  }
+  p.classList.toggle('wide', POP === 'reform');
+  p.innerHTML = `<div class="ph"><b>${t}</b><button class="x" data-pc aria-label="Close">×</button></div>${h}`; p.hidden = false;
+  if (!matchMedia('(max-width:700px)').matches) { const btn = document.querySelector(`[data-pop="${POP}"]`).getBoundingClientRect(); p.style.top = (btn.bottom + 6) + 'px'; p.style.left = clamp(btn.left, 8, innerWidth - p.offsetWidth - 8) + 'px'; } else { p.style.top = ''; p.style.left = ''; }
+  const on = (sel, fn) => p.querySelectorAll(sel).forEach(b => b.onclick = e => { e.stopPropagation(); fn(b); render(); save(); });
+  on('[data-pc]', () => { POP = null; }); on('[data-tax]', b => { S.tax = +b.dataset.tax; }); on('[data-sell]', () => { S.grain -= 50; S.gold += 30; }); on('[data-buy]', () => { S.gold -= 40; S.grain += 40; });
+  on('[data-env]', b => sendEnvoy(b.dataset.env)); on('[data-tr]', b => { const [f, l] = b.dataset.tr.split(':'); if (+l === 0) breakTreaty(f, false); else signTreaty(f, +l); });
+  on('[data-hire]', () => { S.gold -= has('spyschool') ? 25 : 40; const ag = newAgent(); S.agents.push(ag); log(`${ag.name} joins your spy network.`); });
+  on('[data-recall]', b => { const ag = S.agents.find(a => a.id === +b.dataset.recall); if (ag) { log(`${ag.name} is recalled from ${F[ag.at].n}.`); recallAgent(ag); } });
+  on('[data-go]', b => { POP = null; S.sel = b.dataset.go; centreOn(b.dataset.go); });
+  on('[data-ts]', b => { TECHSEL = b.dataset.ts; });
+  on('[data-r]', b => { const x = REF.find(z => z.k === b.dataset.r); S.gold -= x.c; S.ref.cur = x.k; S.ref.left = x.t; log(`Research begun: ${x.n}.`); });
+  p.querySelectorAll('[data-m]').forEach(b => b.onclick = e => { e.stopPropagation(); POP = null; const m = b.dataset.m; if (m === 'how') howTo(); if (m === 'home') goHome(); if (m === 'restart') setupDialog(S.sc); });
+}
+function centreOn(id) { const f = F[id]; VB.x = f.x - VB.w / 2; VB.y = f.y - VB.h / 2; clampView(); setView(); }
+
+/* ---------- dialogs ---------- */
+function modal(html, btns) { const b = $('#mbox'); b.innerHTML = html + (btns ? `<div class="mbtns">${btns.map((x, i) => `<button class="btn ${x[2] || ''}" data-mb="${i}">${x[0]}</button>`).join('')}</div>` : ''); b.querySelectorAll('[data-mb]').forEach(el => el.onclick = () => btns[+el.dataset.mb][1]()); $('#modal').hidden = false; b.scrollTop = 0; }
+function closeM() { $('#modal').hidden = true; flushPending(); }
+function moveDialog(from, to, fast) {
+  const a = S.nodes[from], b = S.nodes[to], hostile = hostileTo(to), guest = b.o !== 'S' && !hostile, sea = isSea(from, to);
+  const foeGuns = hostile ? armiesAt(to).reduce((x, y) => x + y.u.gun, 0) : 0, cost = (fast ? 22 : sea ? 18 : 12) + (monsoon() ? 8 : 0);
+  const kinds = UN.filter(x => a.u[x.k] > 0 && (!fast || x.k === 'cav'));
+  modal(`<p class="kick">${hostile ? 'Attack' : 'Move'} · ${F[from].n} → ${F[to].n}${fast ? ' · cavalry ride, two roads' : sea ? ' · by sea' : ''}</p><h2>${hostile ? `Assault ${F[to].n}` : guest ? `Enter ${F[to].n} as guests` : `${sea ? 'Sail' : 'March'} to ${F[to].n}`}</h2>
+  ${kinds.map(x => `<div class="slr"><span>${x.n} <span class="inc">${Math.round(a.hp[x.k])}%</span></span><input type="range" data-s="${x.k}" min="0" max="${a.u[x.k]}" value="${a.u[x.k]}"><b id="v_${x.k}">${a.u[x.k]}</b></div>`).join('')}
+  <div class="odds" id="odds"></div>`, [[hostile ? 'Attack' : sea ? 'Sail' : 'March', () => { const u = pickU(); if (sumU(u) === 0) return; if (sea && lift(u) > ships()) return; closeM(); MODE = null; if (hostile) assault(from, to, u, fast); else march(from, to, u, fast); after(); }, 'pri'], ['Cancel', closeM]]);
+  const pickU = () => { const u = Z(); $$('[data-s]').forEach(r => u[r.dataset.s] = +r.value); return u; };
+  const upd = () => {
+    const u = pickU(); UN.forEach(x => { const e = $('#v_' + x.k); if (e) e.textContent = u[x.k]; });
+    let note = `Fatigue after: ${Math.min(100, Math.round((a.fat || 0) + cost))} (strength ×${fatM((a.fat || 0) + cost).toFixed(2)}). Rest a season in a fort to recover.`;
+    if (sea) note = `Ships needed: ${lift(u)} (1 per 15 men); you have ${ships()}. ${lift(u) > ships() ? '<b style="color:var(--red)">Not enough ships.</b> Build dockyards on coastal forts.' : ''} ` + note;
+    if (hostile) { const at = atkStr(u, a.hp, (a.fat || 0) + cost, true, foeGuns, to), df = enemyDef(to), p = winP(at, df), ak = AK[b.o];
+      $('#odds').innerHTML = `Your strength <b>${Math.round(at)}</b> vs defence <b>${Math.round(df)}</b>. Chance of victory <b>${Math.round(p * 100)}%</b>.<div class="bar"><b style="width:${p * 100}%"></b></div><p class="inc" style="margin:6px 0 0">${note} Cannon and elephants hit hardest in an assault; cavalry and archers are weak against walls.${!F[to].t ? ` ${UN.find(x => x.k === (SC.hillUnit || 'inf')).n} get +20% storming hill forts.` : ''}${foeGuns ? ' Enemy guns here will panic elephants.' : ''} ${ak ? `Attacking raises ${FAC[b.o][0]} anger by 12.` : ''}${ak && S.treaty[ak] ? ' <b style="color:var(--red)">This breaks your treaty.</b>' : ''}</p>`; }
+    else $('#odds').innerHTML = `<p class="inc" style="margin:0">${guest ? `Military access lets you cross ${FAC[b.o][0]} forts; guests make your host uneasy. ` : ''}${note}</p>`;
+  };
+  $$('[data-s]').forEach(r => r.oninput = upd); upd();
+}
+let toastT = null;
+function toast(k) { const t = $('#toast'); if (k <= 0) { t.hidden = true; return; } const items = S.log.slice(0, Math.min(k, 6)); t.innerHTML = `<b>${season()} ${year()}: season report</b>${items.map(([m, c]) => `<div class="${c}">${m}</div>`).join('')}${k > 6 ? `<div class="inc">+${k - 6} more in the Chronicle</div>` : ''}`; t.hidden = false; t.onclick = () => { t.hidden = true; }; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 9000); }
+function onPowerDefeated(f) { PEND.push(f); }
+function flushPending() { if (!PEND.length || !$('#modal').hidden || !S) return; const f = PEND.shift(); modal(`<p class="kick">${season()} ${year()}</p><h2>The ${FULL[f]} has fallen</h2><p>Its last fort is in other hands. It is gone from the map, its armies scattered, and its name now belongs to the chronicles. (+250 score)</p>`, [['Onward', closeM, 'pri']]); }
+function howTo() {
+  modal(`<p class="kick">How to play</p><h2>${SC.title}</h2><ol class="how">
+  <li><b>Tap a fort</b> to open its card. Your forts have Orders, Recruit, Build and Govern tabs; enemy forts show what you know and how you can strike.</li>
+  <li><b>Each regiment acts once a season.</b> Press March, then tap a glowing fort. Percentages are your odds. Blue rings are cavalry rides: two roads in one season, through your own or allied forts.</li>
+  <li><b>Health and fatigue.</b> Battles wound troops as well as kill them; marching tires them. Resting a season in your own fort heals and refreshes. Tired, wounded armies fight badly.</li>
+  <li><b>Cannon</b> bombard a neighbouring fort without moving. <b>Sieges</b> starve a garrison season by season while your troops hold the lines.</li>
+  <li><b>Sea lanes</b> need warships: one per 15 men carried.</li>
+  <li><b>Fort morale.</b> Conquered forts resent you. Below 25 the people can overthrow your governor unless a strong garrison holds. Use the Govern tab.</li>
+  <li><b>Powers</b> grow angry when attacked. Past 60 they counter-attack; past 80 it is war. Envoys and treaties calm them; enemies may ally against you. A power that loses its last fort is destroyed; losing its capital splinters it.</li>
+  <li><b>Spies</b> work inside enemy forts: sabotage, desertion, stolen war plans. A captured spy may confess.</li></ol>`, [['Got it', closeM, 'pri']]);
+}
