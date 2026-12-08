@@ -12,10 +12,10 @@ const AK = { A: 'A', M: 'M', D: 'D', E: 'E', N: 'L' };
 const POWKEYS = ['A', 'M', 'D', 'E', 'L'];
 
 const DIFF = [
-  { n: 'Easy', d: 'Rich start, smaller enemy armies, slow-tempered rivals.', gold: 1.5, army: .75, ang: .75, rev: .6, th: [65, 85] },
-  { n: 'Normal', d: 'The intended balance.', gold: 1, army: 1, ang: 1, rev: 1, th: [50, 70] },
-  { n: 'Hard', d: 'Leaner start, bigger armies, quicker anger.', gold: .75, army: 1.25, ang: 1.25, rev: 1.3, th: [40, 60] },
-  { n: 'Brutal', d: 'Every season is a fight for survival.', gold: .6, army: 1.5, ang: 1.5, rev: 1.6, th: [30, 50] }
+  { n: 'Easy', d: 'Rich start, smaller enemy armies, slow-tempered rivals.', gold: 1.5, army: .75, ang: .75, rev: .6, th: [65, 85], thH: [70, 90] },
+  { n: 'Normal', d: 'The intended balance.', gold: 1, army: 1, ang: 1, rev: 1, th: [50, 70], thH: [60, 80] },
+  { n: 'Hard', d: 'Leaner start, bigger armies, quicker anger.', gold: .75, army: 1.25, ang: 1.25, rev: 1.3, th: [40, 60], thH: [55, 75] },
+  { n: 'Brutal', d: 'Every season is a fight for survival.', gold: .6, army: 1.5, ang: 1.5, rev: 1.6, th: [30, 50], thH: [50, 70] }
 ];
 const MODES = {
   conquest: { n: 'Conquest', d: 'Reach the goal (forts plus key forts), then claim victory. Fewer seasons is better.' },
@@ -100,9 +100,39 @@ function newState(id, cfg) {
     S.nodes[nid] = { o, g, cap: Math.round(g * 1.3), u: Z(), t: Z(), hp: H(), rec: Z(), lv: { walls: w, fields: 0, market: 0, barracks: 0, dock: 0, watch: 0, studfarm: 0, quarry: 0, mine: 0, nitre: 0 }, built: 0, mor: 70, fat: 0, gov: 0 };
   for (const [nid, u] of Object.entries(SC.start)) Object.assign(S.nodes[nid].u, u);
   for (const [nid, b] of Object.entries(SC.startBuild || {})) Object.assign(S.nodes[nid].lv, b);
+  if (cfg.start === 'fair') fairStart();
   S.agents.push(newAgent()); initEconomy();
   log(SC.intro, 'g');
+  if (cfg.start === 'fair') log('Fair start: every power begins with the same number of forts and the same strength. Each power\u2019s armies grow with the forts it holds.', 'g');
 }
+
+/* Fair start: each power (you included) gets its capital plus the same number of nearby forts,
+   with equal garrisons. Everything else goes to local chiefs. Relations start calm. */
+const FAIR = { capG: 40, fortG: 18, chiefG: 22, cap: { inf: 30, arc: 8, cav: 6 }, fort: { inf: 12 } };
+function fairStart() {
+  const ids = Object.keys(S.nodes), pc = Object.keys(SC.init).find(k => SC.init[k][0] === 'S');
+  const caps = { S: pc }; for (const [f, c] of Object.entries(SC.capitals || {})) if (S.nodes[c] && FAC[f]) caps[f] = c;
+  const hops = src => { const d = { [src]: 0 }, q = [src]; while (q.length) { const x = q.shift(); for (const y of ADJ[x]) if (d[y] === undefined) { d[y] = d[x] + 1; q.push(y); } } return d; };
+  const D = {}; for (const [f, c] of Object.entries(caps)) D[f] = hops(c);
+  const own = {}; for (const [f, c] of Object.entries(caps)) own[c] = f;
+  const K = Math.max(2, Math.min(3, Math.floor(ids.length / (Object.keys(caps).length + 1.5))));
+  for (let r = 1; r < K; r++) for (const f of Object.keys(caps)) {
+    let best = null, bd = 1e9;
+    for (const id of ids) { if (own[id] || D[f][id] === undefined) continue; const d = D[f][id] + Math.hypot(F[id].x - F[caps[f]].x, F[id].y - F[caps[f]].y) / 1000; if (d < bd) { bd = d; best = id; } }
+    if (best) own[best] = f;
+  }
+  for (const id of ids) {
+    const n = S.nodes[id], f = own[id], isCap = caps[f] === id;
+    n.u = Z(); n.t = Z(); n.hp = H(); n.mor = 60; n.lv.walls = isCap ? 2 : 1;
+    if (f === 'S') { n.o = 'S'; n.g = 0; Object.assign(n.u, isCap ? FAIR.cap : FAIR.fort); }
+    else { n.o = f || 'N'; n.g = f ? (isCap ? FAIR.capG : FAIR.fortG) : FAIR.chiefG; }
+    n.cap = Math.round(n.g * 1.3);
+  }
+  for (const f of POWKEYS) S.anger[f] = 25;
+}
+const ownedBy = f => Object.values(S.nodes).filter(n => n.o === f).length;
+/* army size for a power: historical numbers, or in a fair start, grown from the forts it holds */
+const armyBase = (f, dflt) => S.cfg.start === 'fair' ? [12 + 6 * ownedBy(f), 1.2] : (SC.army[f] || dflt);
 
 function log(m, c) { S.log.unshift([m, c || '']); S.logN++; if (S.log.length > 60) S.log.pop(); }
 const mine = () => Object.keys(S.nodes).filter(k => S.nodes[k].o === 'S');
@@ -117,7 +147,8 @@ const ships = () => mine().reduce((a, k) => a + S.nodes[k].lv.dock * (has('shipw
 const armiesAt = id => S.armies.filter(a => a.at === id);
 const hostileTo = id => { const n = S.nodes[id]; return n.o !== 'S' && !(S.treaty[AK[n.o]] === 2); };
 const D_ = () => DIFF[S.cfg.diff];
-const TH0 = () => D_().th[0], TH1 = () => D_().th[1], CALM = () => D_().th[0] - 10;
+const THS = () => S.cfg.world === 'open' ? D_().th : D_().thH;
+const TH0 = () => THS()[0], TH1 = () => THS()[1], CALM = () => THS()[0] - 10;
 
 function anger(f, v) { if (S.anger[f] === undefined || !alive(f)) return; if (v > 0) v = Math.round(v * D_().ang); S.anger[f] = clamp(S.anger[f] + v, 0, 100); if (v > 0) S.prov[f] = 1; }
 function atkStr(u, hp, fat, fort, foeGuns, target) {
@@ -443,7 +474,7 @@ function enemyTurn() {
     S.cd[f] = Math.max(0, S.cd[f] - 1); const ang = S.anger[f], have = S.armies.filter(a => a.f === f).length;
     if (ang >= TH0() && !S.treaty[f] && have < (ang >= TH1() ? 2 : 1) && S.cd[f] === 0) {
       const at = spawnNode(f); if (!at) continue;
-      const [b0, k0] = SC.army[f] || [25, 2];
+      const [b0, k0] = armyBase(f, [25, 2]);
       let n0 = (b0 + S.turn * k0 + (ang >= TH1() ? 15 : 0)) * D_().army * (S.gc ? 1.15 : 1);
       if (inCoal(f)) n0 += 10; if (Object.entries(COAL).some(([k, c]) => S.coal[k] && c.a === 'L' && c.b === f)) n0 += 12;
       const a = mk(f, Math.round(n0), at); if (Object.entries(COAL).some(([k, c]) => S.coal[k] && c.b === SC.seaPower && c.a === f)) a.u.gun += 3;
@@ -473,7 +504,7 @@ function enemyTurn() {
       S.sea = null; S.cd[sp] = inCoal(sp) ? 2 : 3;
     } else if (S.anger[sp] >= TH0() && !S.treaty[sp] && S.cd[sp] === 0) {
       const cs = mine().filter(k => F[k].coast);
-      if (cs.length) { const t = pick(cs), [b0, k0] = SC.army[sp] || [20, 1.5]; S.sea = { t, men: Math.round((b0 + S.turn * k0 + (S.anger[sp] >= TH1() ? 15 : 0) + (inCoal(sp) ? 10 : 0)) * D_().army) }; log(`A ${FAC[sp][0]} fleet of ${S.sea.men} is sighted, heading for ${F[t].n}! It lands next season.`, 'w'); }
+      if (cs.length) { const t = pick(cs), [b0, k0] = armyBase(sp, [20, 1.5]); S.sea = { t, men: Math.round((b0 + S.turn * k0 + (S.anger[sp] >= TH1() ? 15 : 0) + (inCoal(sp) ? 10 : 0)) * D_().army) }; log(`A ${FAC[sp][0]} fleet of ${S.sea.men} is sighted, heading for ${F[t].n}! It lands next season.`, 'w'); }
     }
   }
   if (S.anger.L >= TH0() && Math.random() < .3) { const k = pick(mine()); if (k) { const n = S.nodes[k]; scaleU(n.u, .7); n.mor = Math.max(0, n.mor - 10); log(`Angry local chiefs stir unrest near ${F[k].n}: its garrison is cut and morale falls.`, 'w'); } }

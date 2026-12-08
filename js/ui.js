@@ -260,7 +260,7 @@ function renderPop() {
   } else if (POP === 'log') { t = 'Chronicle'; h = `<div class="log">${S.log.map(([m, c]) => `<div class="${c}">${m}</div>`).join('')}</div>`; }
   else if (POP === 'menu') {
     t = 'Menu';
-    h = `<p class="inc">${SC.title} · ${DIFF[S.cfg.diff].n} · ${MODES[S.cfg.mode].n}${S.cfg.mode === 'limited' ? ` (${S.cfg.limit} seasons)` : S.cfg.mode === 'score' ? ` (target ${S.cfg.target})` : ''}. Saved automatically in this browser.</p>
+    h = `<p class="inc">${SC.title} · ${DIFF[S.cfg.diff].n} · ${S.cfg.world === 'open' ? 'Open world (fair start)' : 'Historical storyline · ' + MODES[S.cfg.mode].n}${S.cfg.mode === 'limited' ? ` (${S.cfg.limit} seasons)` : S.cfg.mode === 'score' ? ` (target ${S.cfg.target})` : ''}. Saved automatically in this browser.</p>
     ${Account.cloud() && Account.profile ? `<div class="dr"><span style="display:flex;gap:8px;align-items:center">${emblemSvg(Account.profile.emblem, 32)}<span><b>${esc(Account.profile.name)}</b><br><small>${Account.premium() ? 'Premium' : 'Free plan'}</small></span></span><button class="btn sm" data-m="me">Profile</button></div>` : ''}<div class="mbtns"><button class="btn" data-m="anim">Battle scenes: ${S.cfg.anim === false ? 'off' : 'on'}</button><button class="btn" data-m="tut">Replay tutorial</button><button class="btn" data-m="how">How to play</button><button class="btn" data-m="home">Main menu</button><button class="btn" data-m="restart">Restart this campaign</button></div>`;
   }
   p.classList.toggle('wide', POP === 'reform' || POP === 'market');

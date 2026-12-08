@@ -1,5 +1,5 @@
 /* Offline cache for the app shell. Bump VERSION when files change. */
-const VERSION = 'swarajya-v3.6';
+const VERSION = 'swarajya-v3.7';
 const SHELL = ['./', './index.html', './css/style.css', './js/engine.js', './js/events.js', './js/ui.js', './js/main.js', './js/tutorial.js', './js/battle.js', './js/config.js', './js/economy.js', './js/fortview.js', './js/terrain.js', './js/account.js', './js/backend-mock.js', './js/backend-firebase.js',
   './js/scenarios/marathas.js', './js/scenarios/mewar.js', './js/scenarios/cholas.js', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
