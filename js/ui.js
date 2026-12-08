@@ -50,7 +50,7 @@ function render() {
   if (ships()) chips.push(['Ships', ships()]);
   if (S.cfg.mode !== 'conquest') chips.push(['Score', score()]);
   $('#stats').innerHTML = chips.map(([l, v, d]) => `<div>${l}<b>${v}${d !== undefined ? ` <small style="color:${d >= 0 ? 'var(--ok)' : 'var(--red)'}">${sgn(d)}</small>` : ''}</b></div>`).join('');
-  const dots = { diplo: powers().some(f => alive(f) && S.anger[f] >= 60) || Object.values(S.coal).some(Boolean), intel: spiesIdle() > 0, reform: !S.ref.cur && REF.some(x => !has(x.k) && techOpen(x) && S.gold >= x.c && (!x.need || x.need())), alerts: threats().some(t => t.eta <= 2) };
+  const dots = { diplo: powers().some(f => alive(f) && S.anger[f] >= TH0()) || Object.values(S.coal).some(Boolean) || S.gc, intel: spiesIdle() > 0, reform: !S.ref.cur && REF.some(x => !has(x.k) && techOpen(x) && S.gold >= x.c && (!x.need || x.need())), alerts: threats().some(t => t.eta <= 2) };
   $$('[data-pop]').forEach(b => { b.classList.toggle('on', POP === b.dataset.pop); const d = b.querySelector('.dot'); if (dots[b.dataset.pop] && !d) b.insertAdjacentHTML('beforeend', '<span class="dot"></span>'); else if (!dots[b.dataset.pop] && d) d.remove(); });
   renderMap(); infoPanel(); kingPanel(); powPanel();
   $('#recent').innerHTML = S.log.slice(0, 6).map(([m, c]) => `<div class="${c}">${m}</div>`).join('');
@@ -190,11 +190,20 @@ function kingPanel() {
 }
 function powPanel() {
   const cs = Object.entries(COAL).filter(([k]) => S.coal[k]);
-  $('#powInfo').innerHTML = `<h4>Powers<span class="inc">anger</span></h4><div class="ang">${powers().map(f => { const nm = f === 'L' ? FAC.N[0] : FAC[f][0]; if (!alive(f)) return `<span class="dead">${nm}</span><i></i><span class="inc">gone</span>`; const v = S.anger[f], col = v >= 80 ? '#ff3b2f' : v >= 60 ? '#e0603f' : v >= 40 ? '#d6a24a' : '#7cc48a'; return `<span>${nm}${S.treaty[f] ? ' ⚖' : ''}</span><i class="live"><b style="width:${v}%;background:${col}"></b></i><span>${v}</span>`; }).join('')}</div>
-  <p class="inc" style="margin:6px 0 0">Past 60: counter-attacks. Past 80: all-out war. ⚖ = treaty.</p>${cs.length ? `<p class="inc" style="color:var(--red);margin:6px 0 0"><b>Allied against you:</b> ${cs.map(([, c]) => c.n).join(', ')}.</p>` : ''}`;
+  $('#powInfo').innerHTML = `<h4>Powers<span class="inc">anger</span></h4><div class="ang">${powers().map(f => { const nm = f === 'L' ? FAC.N[0] : FAC[f][0]; if (!alive(f)) return `<span class="dead">${nm}</span><i></i><span class="inc">gone</span>`; const v = S.anger[f], col = v >= TH1() ? '#ff3b2f' : v >= TH0() ? '#e0603f' : v >= CALM() ? '#d6a24a' : '#7cc48a'; return `<span>${nm}${S.allies[f] ? ' ⚔' : S.treaty[f] ? ' ⚖' : ''}</span><i class="live" style="--t0:${TH0()}%;--t1:${TH1()}%"><b style="width:${v}%;background:${col}"></b></i><span>${v}</span>`; }).join('')}</div>
+  <p class="inc" style="margin:6px 0 0">Past ${TH0()}: counter-attacks. Past ${TH1()}: all-out war. ⚖ treaty, ⚔ ally.</p>${S.gc ? '<p class="inc" style="color:var(--red);margin:6px 0 0"><b>Grand coalition against you</b>: you are too strong for the other powers’ comfort.</p>' : ''}${cs.length ? `<p class="inc" style="color:var(--red);margin:6px 0 0"><b>Allied against you:</b> ${cs.map(([, c]) => c.n).join(', ')}.</p>` : ''}`;
 }
 
 /* ---------- top-bar menus ---------- */
+function balanceHtml() {
+  const sh = shares(), opts = allyOpts(), act = Object.entries(S.allies);
+  let h = `<div class="dr" style="display:block"><b>Balance of power</b><small style="display:block">Share of all military strength on the map. A power above 30% (or one leading an alliance) is a threat others will help you fight. Grow past 45% yourself and the rest unite against you.</small>`;
+  h += Object.entries(sh).sort((a, b) => b[1] - a[1]).map(([f, v]) => `<div class="shr"><span>${f === 'S' ? FAC.S[0] + ' (you)' : FAC[f][0]}</span><i><b style="width:${Math.round(v * 100)}%;background:${FAC[f][1]}"></b></i><span>${Math.round(v * 100)}%</span></div>`).join('');
+  if (act.length) h += act.map(([g, x]) => `<div class="dr"><span>\u2694 Allied with the <b>${FAC[g][0]}</b> against the ${FAC[x][0]}<br><small>They send armies against the ${FAC[x][0]} every few seasons. Ends if their anger reaches 50.</small></span><button class="btn sm" data-alend="${g}">End</button></div>`).join('');
+  if (opts.length) h += opts.map(o => `<div class="dr"><span>Alliance: <b>${FAC[o.g][0]}</b> against the <b>${FAC[o.x][0]}</b><br><small>Uses an envoy. ${FAC[o.g][0]} anger is ${S.anger[o.g]}; alliances need it under 45. Also counts as a peace treaty.</small></span><button class="btn sm" data-al="${o.g}:${o.x}" ${envoyLeft() < 1 || S.gold < tCost(60) ? 'disabled' : ''}>Ally (${tCost(60)})</button></div>`).join('');
+  else if (!act.length) h += '<p class="inc" style="margin:6px 0 0">No alliance is possible right now: no power is strong enough to scare its neighbours, or those neighbours are too angry with you (45+).</p>';
+  return h + '</div>';
+}
 function treatyBtns(f) {
   const t = S.treaty[f], a = S.anger[f], no = envoyLeft() < 1; let h = '<span class="cb">';
   if (t === 0) h += `<button class="btn sm" data-tr="${f}:1" ${no || a >= 35 || S.gold < tCost(50) ? 'disabled' : ''} title="Needs anger below 35">Peace (${tCost(50)})</button>`;
@@ -214,8 +223,9 @@ function renderPop() {
   } else if (POP === 'diplo') {
     t = 'Diplomacy';
     h = `<p class="inc">${envoyLeft() < 1 ? 'Your envoys have all left this season.' : `${envoyLeft()} envoy${envoyLeft() > 1 ? 's' : ''} available. Gifts worth 30 hon lower anger by 15; treaties also take an envoy.`}${Object.keys(RIV).length ? ` ${Object.keys(RIV).map(k => FAC[k][0]).join(' and ')} resent whoever courts the other.` : ''}</p>` +
-      powers().filter(alive).map(f => { const v = S.anger[f]; return `<div class="dr"><span><b>${FULL[f]}</b><br><small>Anger ${v} · ${v >= 80 ? 'at war' : v >= 60 ? 'counter-attacking' : v >= 40 ? 'hostile' : v >= 20 ? 'wary' : 'friendly'}${RIV[f] && alive(RIV[f]) ? ` · ${FAC[RIV[f]][0]} +5 if courted` : ''}${f !== 'L' ? ` · <b>${TREATY[S.treaty[f]]}</b>` : ''}</small>${f !== 'L' ? treatyBtns(f) : ''}</span><button class="btn sm" data-env="${f}" ${envoyLeft() < 1 || S.gold < 30 ? 'disabled' : ''}>Envoy</button></div>`; }).join('') +
+      powers().filter(alive).map(f => { const v = S.anger[f]; return `<div class="dr"><span><b>${FULL[f]}</b><br><small>Anger ${v} · ${S.allies[f] ? `your ally against the ${FAC[S.allies[f]][0]}` : v >= TH1() ? 'at war' : v >= TH0() ? 'counter-attacking' : v >= CALM() ? 'hostile' : v >= 20 ? 'wary' : 'friendly'}${RIV[f] && alive(RIV[f]) ? ` · ${FAC[RIV[f]][0]} +5 if courted` : ''}${f !== 'L' ? ` · <b>${TREATY[S.treaty[f]]}</b>` : ''}</small>${f !== 'L' ? treatyBtns(f) : ''}</span><button class="btn sm" data-env="${f}" ${envoyLeft() < 1 || S.gold < 30 ? 'disabled' : ''}>Envoy</button></div>`; }).join('') +
       (Object.keys(S.dead).length ? `<p class="inc" style="margin-top:8px">Destroyed: ${Object.keys(S.dead).map(f => `${FULL[f]} (${whenOf(S.dead[f])})`).join(', ')}.</p>` : '') +
+      balanceHtml() +
       `<p class="inc" style="margin-top:8px">Peace (anger under 35): their armies leave you alone and anger cools faster. Military access (under 25): your troops may enter and cross their forts. Treaties collapse at anger 50; breaking one yourself shames you before every court.</p><p class="inc">${Object.values(COAL).map(c => `<b style="color:${Object.entries(COAL).some(([k, cc]) => cc === c && S.coal[k]) ? 'var(--red)' : 'var(--mute)'}">${c.n}</b>: ${c.d}`).join('<br>')}</p>`;
   } else if (POP === 'intel') {
     t = 'Spy network'; const cost = has('spyschool') ? 25 : 40;
@@ -238,20 +248,20 @@ function renderPop() {
   else if (POP === 'menu') {
     t = 'Menu';
     h = `<p class="inc">${SC.title} · ${DIFF[S.cfg.diff].n} · ${MODES[S.cfg.mode].n}${S.cfg.mode === 'limited' ? ` (${S.cfg.limit} seasons)` : S.cfg.mode === 'score' ? ` (target ${S.cfg.target})` : ''}. Saved automatically in this browser.</p>
-    <div class="mbtns"><button class="btn" data-m="tut">Replay tutorial</button><button class="btn" data-m="how">How to play</button><button class="btn" data-m="home">Main menu</button><button class="btn" data-m="restart">Restart this campaign</button></div>`;
+    <div class="mbtns"><button class="btn" data-m="anim">Battle scenes: ${S.cfg.anim === false ? 'off' : 'on'}</button><button class="btn" data-m="tut">Replay tutorial</button><button class="btn" data-m="how">How to play</button><button class="btn" data-m="home">Main menu</button><button class="btn" data-m="restart">Restart this campaign</button></div>`;
   }
   p.classList.toggle('wide', POP === 'reform');
   p.innerHTML = `<div class="ph"><b>${t}</b><button class="x" data-pc aria-label="Close">×</button></div>${h}`; p.hidden = false;
   if (!matchMedia('(max-width:700px)').matches) { const btn = document.querySelector(`[data-pop="${POP}"]`).getBoundingClientRect(); p.style.top = (btn.bottom + 6) + 'px'; p.style.left = clamp(btn.left, 8, innerWidth - p.offsetWidth - 8) + 'px'; } else { p.style.top = ''; p.style.left = ''; }
   const on = (sel, fn) => p.querySelectorAll(sel).forEach(b => b.onclick = e => { e.stopPropagation(); fn(b); render(); save(); });
   on('[data-pc]', () => { POP = null; }); on('[data-tax]', b => { S.tax = +b.dataset.tax; }); on('[data-sell]', () => { S.grain -= 50; S.gold += 30; }); on('[data-buy]', () => { S.gold -= 40; S.grain += 40; });
-  on('[data-env]', b => sendEnvoy(b.dataset.env)); on('[data-tr]', b => { const [f, l] = b.dataset.tr.split(':'); if (+l === 0) breakTreaty(f, false); else signTreaty(f, +l); });
+  on('[data-env]', b => sendEnvoy(b.dataset.env)); on('[data-al]', b => { const [g, x] = b.dataset.al.split(':'); signAlliance(g, x); }); on('[data-alend]', b => endAlliance(b.dataset.alend, 'you ended it')); on('[data-tr]', b => { const [f, l] = b.dataset.tr.split(':'); if (+l === 0) breakTreaty(f, false); else signTreaty(f, +l); });
   on('[data-hire]', () => { S.gold -= has('spyschool') ? 25 : 40; const ag = newAgent(); S.agents.push(ag); log(`${ag.name} joins your spy network.`); });
   on('[data-recall]', b => { const ag = S.agents.find(a => a.id === +b.dataset.recall); if (ag) { log(`${ag.name} is recalled from ${F[ag.at].n}.`); recallAgent(ag); } });
   on('[data-go]', b => { POP = null; S.sel = b.dataset.go; centreOn(b.dataset.go); });
   on('[data-ts]', b => { TECHSEL = b.dataset.ts; });
   on('[data-r]', b => { const x = REF.find(z => z.k === b.dataset.r); S.gold -= x.c; S.ref.cur = x.k; S.ref.left = x.t; log(`Research begun: ${x.n}.`); });
-  p.querySelectorAll('[data-m]').forEach(b => b.onclick = e => { e.stopPropagation(); POP = null; const m = b.dataset.m; if (m === 'how') howTo(); if (m === 'tut') { render(); tutStart(); return; } if (m === 'home') goHome(); if (m === 'restart') setupDialog(S.sc); });
+  p.querySelectorAll('[data-m]').forEach(b => b.onclick = e => { e.stopPropagation(); POP = null; const m = b.dataset.m; if (m === 'anim') { S.cfg.anim = S.cfg.anim === false; POP = 'menu'; render(); save(); return; } if (m === 'how') howTo(); if (m === 'tut') { render(); tutStart(); return; } if (m === 'home') goHome(); if (m === 'restart') setupDialog(S.sc); });
 }
 function centreOn(id) { const f = F[id]; VB.x = f.x - VB.w / 2; VB.y = f.y - VB.h / 2; clampView(); setView(); }
 
@@ -264,7 +274,7 @@ function moveDialog(from, to, fast) {
   const kinds = UN.filter(x => a.u[x.k] > 0 && (!fast || x.k === 'cav'));
   modal(`<p class="kick">${hostile ? 'Attack' : 'Move'} · ${F[from].n} → ${F[to].n}${fast ? ' · cavalry ride, two roads' : sea ? ' · by sea' : ''}</p><h2>${hostile ? `Assault ${F[to].n}` : guest ? `Enter ${F[to].n} as guests` : `${sea ? 'Sail' : 'March'} to ${F[to].n}`}</h2>
   ${kinds.map(x => `<div class="slr"><span>${x.n} <span class="inc">${Math.round(a.hp[x.k])}%</span></span><input type="range" data-s="${x.k}" min="0" max="${a.u[x.k]}" value="${a.u[x.k]}"><b id="v_${x.k}">${a.u[x.k]}</b></div>`).join('')}
-  <div class="odds" id="odds"></div>`, [[hostile ? 'Attack' : sea ? 'Sail' : 'March', () => { const u = pickU(); if (sumU(u) === 0) return; if (sea && lift(u) > ships()) return; closeM(); MODE = null; if (hostile) assault(from, to, u, fast); else march(from, to, u, fast); after(); }, 'pri'], ['Cancel', closeM]]);
+  <div class="odds" id="odds"></div>`, [[hostile ? 'Attack' : sea ? 'Sail' : 'March', () => { const u = pickU(); if (sumU(u) === 0) return; if (sea && lift(u) > ships()) return; closeM(); MODE = null; if (hostile) { const r = assault(from, to, u, fast); render(); playBattle(r).then(after); } else { march(from, to, u, fast); after(); } }, 'pri'], ['Cancel', closeM]]);
   const pickU = () => { const u = Z(); $$('[data-s]').forEach(r => u[r.dataset.s] = +r.value); return u; };
   const upd = () => {
     const u = pickU(); UN.forEach(x => { const e = $('#v_' + x.k); if (e) e.textContent = u[x.k]; });
@@ -288,6 +298,6 @@ function howTo() {
   <li><b>Cannon</b> bombard a neighbouring fort without moving. <b>Sieges</b> starve a garrison season by season while your troops hold the lines.</li>
   <li><b>Sea lanes</b> need warships: one per 15 men carried.</li>
   <li><b>Fort morale.</b> Conquered forts resent you. Below 25 the people can overthrow your governor unless a strong garrison holds. Use the Govern tab.</li>
-  <li><b>Powers</b> grow angry when attacked. Past 60 they counter-attack; past 80 it is war. Envoys and treaties calm them; enemies may ally against you. A power that loses its last fort is destroyed; losing its capital splinters it.</li>
+  <li><b>Powers</b> grow angry when attacked, and border friction slowly angers neighbours. Past ${TH0()} they counter-attack; past ${TH1()} it is war (thresholds depend on difficulty). If one power grows too strong, ally with its rivals in Diplomacy; if you grow too strong, a grand coalition forms against you. Envoys and treaties calm them; enemies may ally against you. A power that loses its last fort is destroyed; losing its capital splinters it.</li>
   <li><b>Spies</b> work inside enemy forts: sabotage, desertion, stolen war plans. A captured spy may confess.</li></ol>`, [['Got it', closeM, 'pri']]);
 }

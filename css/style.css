@@ -118,7 +118,7 @@ table.bk{width:100%;border-collapse:collapse;font-size:13px}
 .ang i{position:relative;display:block;height:9px;border-radius:5px;background:var(--panel2)}
 .ang i b{position:absolute;inset:0 auto 0 0;border-radius:5px;transition:width .4s}
 .ang i.live::before,.ang i.live::after{content:"";position:absolute;top:-3px;bottom:-3px;width:2px;background:#e0603f;opacity:.7}
-.ang i.live::before{left:60%}.ang i.live::after{left:80%;background:#ff3b2f}
+.ang i.live::before{left:var(--t0,60%)}.ang i.live::after{left:var(--t1,80%);background:#ff3b2f}
 .ang span:last-child{text-align:right;font-variant-numeric:tabular-nums}
 .dead{color:#6c776c;text-decoration:line-through}
 .seg{display:flex;gap:4px}.seg .btn{flex:1}
@@ -158,6 +158,30 @@ table.bk{width:100%;border-collapse:collapse;font-size:13px}
 .tut-top{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--mute)}
 .tut-skip{background:none;border:1px solid var(--line);color:var(--mute);border-radius:8px;font:600 13px Mukta;padding:4px 10px;min-height:32px;cursor:pointer}.tut-skip:hover{color:var(--ink);border-color:var(--saf)}
 .tut-do{font-size:13px;color:var(--saf2)}
+
+/* ---------- battle scenes ---------- */
+.battle{position:fixed;inset:0;z-index:40;background:rgba(6,10,8,.86);display:flex;align-items:center;justify-content:center;padding:10px;cursor:pointer;animation:bin .25s both}
+.battle.out{animation:bout .25s both}
+@keyframes bin{from{opacity:0}}@keyframes bout{to{opacity:0}}
+.bwrap{width:min(860px,100%);position:relative}
+.btitle{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:6px}.btitle b{font:400 24px "Rozha One",serif;color:#fff4e2}.btitle span{font-size:13px;color:var(--mute)}
+.bsvg{display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
+.bsvg .fig.L.melee{animation:advL 3.4s var(--d) ease-out both}.bsvg .fig.R.melee{animation:advR 3.4s var(--d) ease-out both}
+@keyframes advL{0%{transform:translateX(-30px)}38%,100%{transform:translateX(150px)}}@keyframes advR{0%{transform:translateX(30px)}38%,100%{transform:translateX(-150px)}}
+.bsvg .fig.ranged{animation:hold 3.4s both}@keyframes hold{0%{transform:translateX(0)}}
+.bsvg .sword{transform-box:fill-box;transform-origin:0% 100%;animation:swing .32s 1.15s 7 alternate ease-in-out}@keyframes swing{to{transform:rotate(-55deg)}}
+.bsvg .body.dies{transform-box:fill-box;transform-origin:50% 100%;animation:die 3.4s var(--d) both}@keyframes die{0%,62%{transform:none;opacity:1}100%{transform:translateY(4px) rotate(78deg);opacity:.35}}
+.bsvg .arrow{opacity:0}.bsvg .arrow.L{animation:flyL .95s var(--d) ease-in 2 both}.bsvg .arrow.R{animation:flyR .95s var(--d) ease-in 2 both}
+@keyframes flyL{0%{opacity:1;transform:translate(var(--x0),var(--y0)) rotate(-14deg)}90%{opacity:.9}100%{opacity:0;transform:translate(calc(var(--x0) + 400px),calc(var(--y0) + 30px)) rotate(16deg)}}
+@keyframes flyR{0%{opacity:1;transform:translate(var(--x0),var(--y0)) scaleX(-1) rotate(-14deg)}90%{opacity:.9}100%{opacity:0;transform:translate(calc(var(--x0) - 400px),calc(var(--y0) + 30px)) scaleX(-1) rotate(16deg)}}
+.bsvg .dust{opacity:0;transform-box:fill-box;transform-origin:center;animation:dust 3.4s both}@keyframes dust{0%,32%{opacity:0;transform:scale(.6)}48%{opacity:.5}85%{opacity:.35;transform:scale(1.35)}100%{opacity:0}}
+.bsvg .smoke{animation:puff .7s .25s 3 both}@keyframes puff{0%{opacity:.9;transform:scale(.4)}100%{opacity:0;transform:scale(1.8)}}
+.bsvg .smoke{transform-box:fill-box;transform-origin:center}
+.bres{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%) scale(.6);font:400 clamp(30px,6vw,54px) "Rozha One",serif;padding:6px 26px;border-radius:12px;background:rgba(20,28,24,.82);opacity:0;animation:res .5s 2.7s both;white-space:nowrap}
+.bres.good{color:var(--gold);border:2px solid var(--gold)}.bres.bad{color:#f3a08c;border:2px solid var(--red)}
+@keyframes res{to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+.shr{display:grid;grid-template-columns:92px 1fr 40px;gap:5px 8px;align-items:center;font-size:13px;margin:6px 0}
+.shr i{display:block;height:9px;border-radius:5px;background:var(--panel2);overflow:hidden}.shr i b{display:block;height:100%}
 
 /* ---------- phones and small tablets ---------- */
 @media(max-width:900px){

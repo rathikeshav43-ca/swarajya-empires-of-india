@@ -31,7 +31,9 @@ Places and powers are historical; the campaign itself is open, so your choices w
   - **Monsoon:** slower marches and weaker assaults.
   - **Terrain:** hill forts, narrow passes and walls multiply defence; the map's hill troops get a bonus storming hill forts.
 - **Fort morale:** every fort you hold has its own morale. Conquered forts resent you. Below 40 a fort yields half its income; below 25 its people may overthrow your governor unless a strong garrison holds them. Festivals, patrols and tax remission help.
-- **Powers:** each rival has an anger meter. Past 60 it sends armies to counter-attack; past 80 it is all-out war. Rivals can ally against you. A power that loses its capital splinters; one that loses its last fort is **destroyed** and leaves the map.
+- **Battle scenes:** every assault, and every attack on your forts, plays a short animated battle drawn from the real armies (archers' volleys, swordsmen, cavalry charges, elephants, cannon) with the fallen in proportion to the real losses. Tap to skip; switch off in the Menu.
+- **Powers:** each rival has an anger meter, and shared borders slowly raise it. Past the first threshold it sends armies to counter-attack; past the second it is all-out war (Easy 65/85, Normal 50/70, Hard 40/60, Brutal 30/50).
+- **Balance of power:** if a rival grows past 30% of the map's military strength (or leads an alliance against you), you can ally with a threatened neighbour, which then sends its own armies against the common enemy. Grow past 45% yourself and a grand coalition forms against you. Rivals can ally against you. A power that loses its capital splinters; one that loses its last fort is **destroyed** and leaves the map.
 - **Diplomacy:** envoys calm anger; peace treaties and military access let you cross a neighbour's forts. Breaking a treaty shames you before every court.
 - **Spies:** named agents with loyalty and skill. Inside an enemy fort they can sabotage walls, burn stores, bribe deserters, steal war plans or sow discord. A captured agent with low loyalty may confess who sent him.
 - **Intelligence:** fog of war, watchtowers, threat warnings with arrival times, and a Threats panel that compares each incoming army with your defence.
@@ -66,6 +68,7 @@ index.html              page shell
 css/style.css           all styles, including phone layout
 js/engine.js            rules: state, units, combat, economy, AI, spies, diplomacy, tech
 js/events.js            random events and dilemmas
+js/battle.js            animated battle scenes
 js/ui.js                map rendering, pan and zoom, command cards, menus, dialogs
 js/tutorial.js          guided first-season tutorial
 js/main.js              home screen, campaign setup, season flow, victory and defeat
