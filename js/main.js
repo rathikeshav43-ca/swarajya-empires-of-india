@@ -26,7 +26,7 @@ function setupDialog(id) {
     [['Begin', async () => { const cfg = { diff: +document.querySelector('[name=diff]:checked').value, mode: document.querySelector('[name=mode]:checked').value, limit: +$('#lim').value, target: +$('#tgt').value }; const tut = $('#tutOn').checked; if (!(await Account.gateNewCampaign())) return; closeM(); wipe(id); newState(id, cfg); enterGame(); if (tut) tutStart(); else howTo(); }, 'pri'], ['Cancel', closeM]]);
 }
 function enterGame() {
-  S.allies = S.allies || {}; S.battleQ = S.battleQ || []; if (S.gc === undefined) S.gc = false; if (S.cfg.anim === undefined) S.cfg.anim = true;
+  initEconomy(); S.allies = S.allies || {}; S.battleQ = S.battleQ || []; if (S.gc === undefined) S.gc = false; if (S.cfg.anim === undefined) S.cfg.anim = true;
   MODE = null; SUB = null; POP = null; PEND = []; TECHSEL = null;
   $('#home').hidden = true; $('#game').hidden = false; scrollTo(0, 0); document.title = SC.title;
   drawStatic(); fitView(); if (matchMedia('(max-width:700px)').matches) { const m = mine(); if (m.length) { const xs = m.map(k => F[k].x), ys = m.map(k => F[k].y); zoomAt(1 / 1.8, xs.reduce((a, b) => a + b) / xs.length, ys.reduce((a, b) => a + b) / ys.length); centreOn(m[0]); } } planMoves(); render(); save();

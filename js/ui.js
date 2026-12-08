@@ -1,6 +1,6 @@
 /* Swarajya interface: map, pan and zoom, command cards, side panel, menus and dialogs. */
 'use strict';
-let POP = null, MODE = null, SUB = null, DRAG = false, VB = null, VB0 = null, TECHSEL = null, PEND = [];
+let RESV = false, POP = null, MODE = null, SUB = null, DRAG = false, VB = null, VB0 = null, TECHSEL = null, PEND = [];
 
 /* ---------- view: pan and zoom ---------- */
 function setView() { $('#map').setAttribute('viewBox', `${VB.x} ${VB.y} ${VB.w} ${VB.h}`); }
@@ -22,6 +22,7 @@ function initPanZoom() {
   s.addEventListener('pointerup', up); s.addEventListener('pointercancel', up);
   s.addEventListener('wheel', e => { e.preventDefault(); const p = svgPt(e.clientX, e.clientY); zoomAt(e.deltaY > 0 ? 1.15 : 1 / 1.15, p.x, p.y); }, { passive: false });
   $('#zIn').onclick = () => zoomCenter(1 / 1.3); $('#zOut').onclick = () => zoomCenter(1.3); $('#zFit').onclick = () => { fitView(); placeCtx(); };
+  $('#zRes').onclick = () => { RESV = !RESV; $('#zRes').classList.toggle('on', RESV); renderMap(); };
 }
 
 /* ---------- static layers ---------- */
@@ -46,7 +47,8 @@ function render() {
   const canCrown = goalMet() && !S.crowned && (S.cfg.mode === 'conquest' || S.cfg.mode === 'endless');
   const cb = $('#crownBtn'); cb.hidden = !canCrown; cb.textContent = SC.goal.crown;
   const inc = income(), troops = troopNodes().reduce((a, k) => a + tot(S.nodes[k]), 0);
-  const chips = [['Hon', S.gold, inc.gold], ['Grain', S.grain, inc.grain], ['Loyalty', S.loy], ['Troops', troops], ['Forts', mine().length]];
+  const ri = resIncome();
+  const chips = [['Hon', S.gold, inc.gold], ['Grain', S.grain, inc.grain], ...GOODS.map(r => [RES[r].n, S.res[r] || 0, Math.round(ri[r])]), ['Loyalty', S.loy], ['Troops', troops], ['Forts', mine().length]];
   if (ships()) chips.push(['Ships', ships()]);
   if (S.cfg.mode !== 'conquest') chips.push(['Score', score()]);
   $('#stats').innerHTML = chips.map(([l, v, d]) => `<div>${l}<b>${v}${d !== undefined ? ` <small style="color:${d >= 0 ? 'var(--ok)' : 'var(--red)'}">${sgn(d)}</small>` : ''}</b></div>`).join('');
@@ -71,7 +73,8 @@ function renderMap() {
     let tok = '';
     const t = tot(n);
     if (t) { const ready = sumU(n.u) > 0, hpAvg = avgHp(n), tired = (n.fat || 0) >= 50; tok = `<g class="tok" transform="translate(17 -17)"><rect x="-16" y="-10" width="32" height="18" rx="5" fill="${ready ? '#f28a2e' : '#7a4a22'}" stroke="${tired ? '#ff5a3a' : '#141c18'}" stroke-width="${tired ? 2.5 : 1.5}"/><text y="4" fill="#1d1208">${t}</text><rect x="-14" y="9" width="28" height="3" rx="1.5" fill="#2a1a10"/><rect x="-14" y="9" width="${28 * hpAvg / 100}" height="3" rx="1.5" fill="${hpAvg > 70 ? '#7cc48a' : hpAvg > 40 ? '#e6bd55' : '#e0603f'}"/></g>`; }
-    if (n.o !== 'S') tok += `<text class="g" y="40" text-anchor="middle">${v === 2 ? n.g + ' men' : v === 1 ? '~' + Math.max(10, Math.round(n.g / 10) * 10) : '?'}</text>`;
+    if (RESV) { const sp = special(id); if (sp.length) tok += `<g class="tok" transform="translate(0 41)">${sp.map((r, j) => `<g transform="translate(${(j - (sp.length - 1) / 2) * 30} 0)"><rect x="-14" y="-8" width="28" height="14" rx="4" fill="${RES[r].c}" stroke="#141c18"/><text y="3" fill="#141c18" style="font-size:10px">${RES[r].n.slice(0, 4)}</text></g>`).join('')}</g>`; }
+    else if (n.o !== 'S') tok += `<text class="g" y="40" text-anchor="middle">${v === 2 ? n.g + ' men' : v === 1 ? '~' + Math.max(10, Math.round(n.g / 10) * 10) : '?'}</text>`;
     else if (n.mor < 35) tok += `<g class="tok" transform="translate(16 14)"><circle r="8" fill="#e6bd55" stroke="#141c18" stroke-width="1.5"/><text y="4" fill="#1d1208">!</text></g>`;
     const spy = S.spies[id] ? '<g class="tok" transform="translate(-17 -17)"><circle r="8" fill="#141c18" stroke="#e6bd55" stroke-width="1.5"/><circle r="3" fill="#e6bd55"/></g>' : '';
     const ar = v ? armiesAt(id).map((a, j) => `<g class="tok" transform="translate(${-21 - j * 8} ${14 + j * 6})"><path d="M-12 -10 h24 v10 q0 10 -12 14 q-12 -4 -12 -14z" fill="${v === 2 ? FAC[a.f][1] : '#5a5f5a'}" stroke="${(a.fat || 0) >= 50 ? '#ffb366' : '#0c120e'}" stroke-width="1.5"/><text y="4" fill="#fff">${v === 2 ? men(a) : '?'}</text></g>`).join('') : '';
@@ -113,8 +116,8 @@ function ctxMenu() {
       if (n.u.gun) { const tg = ADJ[id].filter(k => hostileTo(k)); if (tg.length) h += `<p class="cs">Cannon in range:</p><div class="cb">${tg.map(k => `<button class="btn sm" data-bomb="${k}">Bombard ${F[k].n}</button>`).join('')}</div>`; }
       const sg = Object.entries(S.sieges).filter(([, fr]) => fr === id); if (sg.length) h += `<p class="cs" style="color:var(--saf2)">Besieging ${sg.map(([t]) => F[t].n).join(', ')}.</p>`;
     }
-    if (sub === 'rec') h += UN.map(x => { const cp = x.cap(n, id), left = cp - n.rec[x.k]; return `<div class="rr"><span>${x.n}<small>${cp ? `${n.rec[x.k]}/${cp} this season · ${x.tip}` : x.rq}</small></span><button class="btn sm" data-u="${x.k}" ${!cp || left < x.per || S.gold < uc(x) ? 'disabled' : ''}>+${x.per} · ${uc(x)}</button></div>`; }).join('') + '<p class="cs">Recruits rest one season before they can march.</p>';
-    if (sub === 'bld') h += BLD.filter(x => !x.coast || f.coast).map(x => { const L = n.lv[x.k], cst = bCost(x, L); return `<div class="rr"><span>${x.n} <span class="lv">${'◆'.repeat(L)}${'◇'.repeat(x.max - L)}</span><small>${x.d}</small></span>${L < x.max ? `<button class="btn sm" data-b="${x.k}" ${S.gold < cst || n.built === S.turn ? 'disabled' : ''}>${cst} hon</button>` : '<span class="inc">Max</span>'}</div>`; }).join('') + (n.built === S.turn ? '<p class="cs">One project per fort per season.</p>' : '');
+    if (sub === 'rec') h += UN.map(x => { const cp = x.cap(n, id), left = cp - n.rec[x.k], c = unitCost(x.k), miss = missing(c); return `<div class="rr"><span>${x.n}<small>${cp ? `${n.rec[x.k]}/${cp} this season · ` : ''}<b style="color:${miss.length ? 'var(--red)' : 'var(--gold)'}">${costTxt(c)}</b>${miss.length ? ` (need ${miss.join(', ')})` : ''}${cp ? '' : ' · ' + x.rq}<br>${x.tip}</small></span><button class="btn sm" data-u="${x.k}" ${!cp || left < x.per || miss.length ? 'disabled' : ''}>+${x.per}</button></div>`; }).join('') + '<p class="cs">Recruits rest one season before they can march.</p>';
+    if (sub === 'bld') h += BLD.filter(x => !x.coast || f.coast).map(x => { const L = n.lv[x.k] || 0, c = L < x.max ? buildCost(x.k, L) : null, miss = c ? missing(c) : []; return `<div class="rr"><span>${x.n} <span class="lv">${'◆'.repeat(L)}${'◇'.repeat(x.max - L)}</span><small>${x.d}${c ? `<br><b style="color:${miss.length ? 'var(--red)' : 'var(--gold)'}">${costTxt(c)}</b>${miss.length ? ` (need ${miss.join(', ')})` : ''}` : ''}</small></span>${c ? `<button class="btn sm" data-b="${x.k}" ${miss.length || n.built === S.turn ? 'disabled' : ''}>Build</button>` : '<span class="inc">Max</span>'}</div>`; }).join('') + (n.built === S.turn ? '<p class="cs">One project per fort per season.</p>' : '');
     if (sub === 'gov') {
       const done = n.gov === S.turn;
       h += `<p class="cs">Morale ${n.mor}. Below 40 the fort yields half its hon; below 25 the people may rise up unless a strong garrison holds them down. Morale drifts toward kingdom loyalty (${S.loy}); a garrison of 20+ helps, an empty fort hurts, high taxes hurt.</p>`;
@@ -144,8 +147,8 @@ function ctxMenu() {
   on('[data-bfrom]', b => { bombard(b.dataset.bfrom, id); after(); });
   on('[data-siege]', b => { layOrLiftSiege(b.dataset.siege, id); after(); });
   on('[data-ms]', b => { runMission(id, b.dataset.ms); after(); });
-  on('[data-u]', b => { const U = UN.find(z => z.k === b.dataset.u); S.gold -= uc(U); addTroops(n, { [U.k]: U.per }, null, n.fat); n.rec[U.k] += U.per; log(`${U.per} ${U.s} recruited at ${f.n}.`); after(); });
-  on('[data-b]', b => { const B = BLD.find(z => z.k === b.dataset.b); S.gold -= bCost(B, n.lv[B.k]); n.lv[B.k]++; n.built = S.turn; log(`${B.n} at ${f.n} raised to level ${n.lv[B.k]}.`); after(); });
+  on('[data-u]', b => { const U = UN.find(z => z.k === b.dataset.u); if (!canPay(unitCost(U.k))) return; pay(unitCost(U.k)); addTroops(n, { [U.k]: U.per }, null, n.fat); n.rec[U.k] += U.per; log(`${U.per} ${U.s} recruited at ${f.n}.`); after(); });
+  on('[data-b]', b => { const B = BLD.find(z => z.k === b.dataset.b); const bc = buildCost(B.k, n.lv[B.k] || 0); if (!canPay(bc)) return; pay(bc); n.lv[B.k] = (n.lv[B.k] || 0) + 1; n.built = S.turn; log(`${B.n} at ${f.n} raised to level ${n.lv[B.k]}.`); after(); });
   on('[data-g]', b => { govern(id, b.dataset.g); after(); });
 }
 function placeCtx() {
@@ -170,12 +173,13 @@ function infoPanel() {
     b.innerHTML = `<h4>${f.n}<span class="inc">Yours · morale ${n.mor}</span></h4><p class="inc">${f.i}</p>
     <table class="bk"><tr><td><b>Troops</b></td><td>ready</td><td>resting</td><td>health</td></tr>${UN.map(x => `<tr><td>${x.n}</td><td>${n.u[x.k]}</td><td>${n.t[x.k]}</td><td>${tot(n) && all[x.k] ? Math.round(n.hp[x.k]) + '%' : '–'}</td></tr>`).join('')}<tr><td>Fatigue</td><td></td><td></td><td>${Math.round(n.fat || 0)}</td></tr></table>
     <table class="bk" style="margin-top:8px"><tr><td><b>Defence</b></td><td></td></tr><tr><td>Troops (after wounds)</td><td>${Math.round(raw)}</td></tr><tr><td>Militia from walls</td><td>+${n.lv.walls * 5}</td></tr><tr><td>Walls ${n.lv.walls}${f.t === 'c' ? '' : f.t === 'p' ? ' + narrow pass' : ' + hilltop'}</td><td>×${defMul(id).toFixed(2)}</td></tr><tr><td>Loyalty</td><td>×${moraleMul().toFixed(2)}</td></tr><tr><td>Fatigue</td><td>×${fatM(n.fat).toFixed(2)}</td></tr><tr class="tot"><td>Total</td><td>${Math.round(playerDef(id))}</td></tr></table>
-    <table class="bk" style="margin-top:8px"><tr><td><b>Yields</b></td><td></td></tr><tr><td>Hon (before tax)</td><td>${(f.t === 'c' ? 10 : 6) + n.lv.market * (has('guilds') ? 8 : 5)}${n.mor < 40 ? ' (halved: unrest)' : ''}</td></tr><tr><td>Grain</td><td>${3 + n.lv.fields * (has('survey') ? 6 : 4)}</td></tr><tr><td>Buildings</td><td>${BLD.filter(x => n.lv[x.k]).map(x => `${x.n} ${n.lv[x.k]}`).join(', ') || 'none'}</td></tr></table>`;
+    <table class="bk" style="margin-top:8px"><tr><td><b>Yields per season</b></td><td>×${morF(n.mor).toFixed(2)} morale</td></tr><tr><td>Hon (before tax)</td><td>${Math.round(((f.t === 'c' ? 10 : 6) + n.lv.market * (has('guilds') ? 8 : 5)) * morF(n.mor))}</td></tr><tr><td>Grain</td><td>${Math.round((3 + n.lv.fields * (has('survey') ? 6 : 4)) * morF(n.mor))}</td></tr>${(() => { const y = fortYield(id); return GOODS.filter(r => y[r] > 0).map(r => `<tr><td>${RES[r].n}${special(id).includes(r) ? ' <span class="inc">(regional)</span>' : ''}</td><td>${y[r].toFixed(1)}</td></tr>`).join(''); })()}<tr><td>Buildings</td><td>${BLD.filter(x => n.lv[x.k]).map(x => `${x.n} ${n.lv[x.k]}`).join(', ') || 'none'}</td></tr></table>`;
     return;
   }
   let h = `<h4>${f.n}<span class="inc" style="color:${FAC[n.o][1]}">${FAC[n.o][0]}</span></h4><p class="inc">${f.i}</p>`;
   if (v === 2) h += `<table class="bk"><tr><td>Garrison</td><td>${n.g}</td></tr><tr><td>Walls${f.t === 'c' ? '' : f.t === 'p' ? ' + pass' : ' + hilltop'}</td><td>×${defMul(id).toFixed(2)}</td></tr>${armiesAt(id).map(a => `<tr><td>${FAC[a.f][0]} army<br><span class="inc">${comp(a)} · health ${Math.round(a.hp ?? 100)}% · fatigue ${Math.round(a.fat || 0)}${a.next ? ` → ${F[a.next].n}` : ''}</span></td><td>${Math.round(aStr(a, 'd'))}</td></tr>`).join('')}<tr class="tot"><td>Total defence</td><td>${Math.round(enemyDef(id))}</td></tr></table>`;
   else h += `<p>${intelLine(id)}</p><p class="inc">Build a watchtower nearby or send a spy to see its exact strength.</p>`;
+  { const sp = special(id); h += `<p class="inc">Produces: ${Object.entries(nodeRes(id)).filter(([, v]) => v).map(([r, v]) => `${RES[r].n.toLowerCase()} ${v}`).join(', ')}${sp.length ? ` <b style="color:var(--gold)">(regional: ${sp.map(r => RES[r].n.toLowerCase()).join(', ')})</b>` : ''}.</p>`; }
   if (S.sieges[id]) h += `<p class="inc" style="color:var(--saf2)">Under siege from ${F[S.sieges[id]].n}: its garrison starves each season.</p>`;
   if (S.spies[id]) { h += `<p class="inc" style="color:var(--gold)">Spy inside until ${whenOf(S.spies[id])}.</p>`; if (Object.values(CAP).includes(id)) { const fk = n.o, an = S.anger[AK[fk]]; h += `<p class="inc" style="color:var(--gold)">Court secrets: anger ${an}. ${an >= 60 ? (S.cd[fk] ? `Next army ready in ${S.cd[fk]} season(s).` : 'An army can march at once.') : 'No war plans while anger stays under 60.'}</p>`; } }
   if (tot(n)) h += `<p class="inc" style="color:var(--saf2)">Your guests here: ${compU(nodeU(n))}, health ${avgHp(n)}%, fatigue ${Math.round(n.fat || 0)}.</p>`;
@@ -186,7 +190,8 @@ function kingPanel() {
   $('#kingInfo').innerHTML = `<h4>Kingdom accounts<span class="inc">per season</span></h4>
   <table class="bk">${row('Forts and towns', i.base)}${i.unrest ? row('Lost to unrest', `−${i.unrest}`, 'neg') : ''}${row('Tax rate', `×${i.taxM}`)}${i.refM !== 1 ? row('Reforms', `×${i.refM.toFixed(2)}`) : ''}${i.leakAmt ? row('Lost to land grants', `−${i.leakAmt}`, 'neg') : ''}${row('Trade', `+${i.trade}`, 'pos')}${i.debt ? row(`Loan repayment (${S.debt} left)`, `−${i.debt}`, 'neg') : ''}<tr class="tot"><td>Hon</td><td>${sgn(i.gold)}</td></tr></table>
   <table class="bk" style="margin-top:8px">${row('Village farms', `+${i.gb}`)}${row('Fields and tanks', `+${i.fld}`)}${UN.filter(x => i.upk[x.k] > 0).map(x => row(`Feeding ${x.n.toLowerCase()}`, `−${Math.round(i.upk[x.k] * 10) / 10}`, 'neg')).join('')}<tr class="tot"><td>Grain</td><td>${sgn(i.grain)}</td></tr></table>
-  <p class="inc" style="margin:8px 0 0">Loyalty ${S.loy}: battle strength ×${moraleMul().toFixed(2)}. ${['Low taxes: +2 a season.', 'Normal taxes.', 'High taxes: −3 a season.'][S.tax]} Below 25, soldiers desert.</p>`;
+  <table class="bk" style="margin-top:8px">${(() => { const ri = resIncome(); return GOODS.map(r => row(`${RES[r].n} (stock ${S.res[r] || 0})`, `+${ri[r].toFixed(1)}`)).join(''); })()}</table>
+  <p class="inc" style="margin:8px 0 0">Fort yields scale with each fort's morale (×0.5 at 0, ×1 at 60, ×1.33 at 100). Loyalty ${S.loy}: battle strength ×${moraleMul().toFixed(2)}. ${['Low taxes: +2 a season.', 'Normal taxes.', 'High taxes: −3 a season.'][S.tax]} Below 25, soldiers desert.</p>`;
 }
 function powPanel() {
   const cs = Object.entries(COAL).filter(([k]) => S.coal[k]);
@@ -217,8 +222,7 @@ function renderPop() {
     t = 'Treasury'; const i = income();
     h = `<p class="inc">Tax rate</p><div class="seg">${['Low', 'Normal', 'High'].map((x, k) => `<button class="btn sm ${S.tax === k ? 'on' : ''}" data-tax="${k}">${x}</button>`).join('')}</div>
     <p class="inc" style="margin-top:6px">Low: ×0.7 hon, +2 loyalty and +1 fort morale a season. High: ×1.35 hon, −3 loyalty and −2 fort morale a season.</p>
-    <div class="dr"><span>Sell grain<br><small>You have ${S.grain}. 50 grain fetches 30 hon.</small></span><button class="btn sm" data-sell ${S.grain < 50 ? 'disabled' : ''}>Sell 50</button></div>
-    <div class="dr"><span>Buy grain<br><small>40 hon buys 40 grain.</small></span><button class="btn sm" data-buy ${S.gold < 40 ? 'disabled' : ''}>Buy 40</button></div>
+    <div class="dr"><span>Trade goods<br><small>Grain, wood, stone, iron, horses and saltpetre are bought and sold in the Market.</small></span><button class="btn sm" data-gomkt>Open market</button></div>
     <div class="dr"><span>This season<br><small>${sgn(i.gold)} hon, ${sgn(i.grain)} grain${S.debt ? ` · loan: ${S.debt} repayments left` : ''}</small></span></div>`;
   } else if (POP === 'diplo') {
     t = 'Diplomacy';
@@ -244,17 +248,27 @@ function renderPop() {
       const atk = Math.round(aStr(x.a, 'a', nodeU(S.nodes[x.t]).gun)), df = Math.round(playerDef(x.t, false, x.a.u.gun));
       return `<div class="dr"><span><b style="color:${FAC[x.a.f][1]}">${FAC[x.a.f][0]} army</b> → ${F[x.t].n} in ${x.eta} season${x.eta > 1 ? 's' : ''}<br><small>${comp(x.a)}, fatigue ${Math.round(x.a.fat || 0)}. Attack about ${atk} vs your defence ${df}: <b style="color:${atk > df ? 'var(--red)' : 'var(--ok)'}">${atk > df ? 'likely to fall' : 'should hold'}</b>. Route: ${x.path.map(k => F[k].n).join(' → ')}.</small></span><button class="btn sm" data-go="${x.t}">Show</button></div>`;
     }).join('') : '<p class="inc">No known armies are marching on you. Armies out of sight can still surprise you: watchtowers, spies and the codebreakers tech extend your warning.</p>';
+  } else if (POP === 'market') {
+    t = 'Market'; const P = partners(), sp = spread();
+    h = P.length ? `<p class="inc">Trading with: ${P.map(f => f === 'L' ? FAC.N[0] : FAC[f][0]).join(', ')}. Powers at war with you (anger ${TH0()}+) refuse to trade, which shrinks supply and raises prices. Spread ${Math.round(sp * 100)}% (fewer partners means a wider spread). Buying pushes a price up; selling pushes it down; the pressure fades each season.</p>` : '<p class="inc" style="color:var(--red)">Every power is at war with you: the market is closed until relations improve.</p>';
+    h += `<table class="bk mkt"><tr><td><b>Good</b></td><td>You have</td><td>Buy</td><td>Sell</td><td></td></tr>${Object.keys(RES).map(r => { const lp = (S.lastPrice || {})[r], mp = midPrice(r), tr = lp ? (mp > lp * 1.03 ? '<span style="color:var(--red)">▲</span>' : mp < lp * .97 ? '<span style="color:var(--ok)">▼</span>' : '') : ''; const cb = canBuy(r); const q = r === 'grain' ? 50 : 10; return `<tr><td>${RES[r].n} ${tr}<br><span class="inc">${cb ? 'from ' + suppliers(r).map(f => f === 'L' ? 'local lords' : FAC[f][0]).join(', ') : 'no supplier'}</span></td><td>${have(r)}</td><td>${cb ? buyPrice(r) : '–'}</td><td>${canSell() ? sellPrice(r) : '–'}</td><td><span class="cb" style="justify-content:flex-end;margin:0"><button class="btn sm" data-mt="buy:${r}:${q}" ${!cb || S.gold < Math.ceil(buyPrice(r) * q) ? 'disabled' : ''}>Buy ${q}</button><button class="btn sm" data-mt="sell:${r}:${q}" ${!canSell() || have(r) < q ? 'disabled' : ''}>Sell ${q}</button></span></td></tr>`; }).join('')}</table>`;
+    h += `<div class="dr" style="display:block"><b>Standing order</b><small style="display:block">Filled at the end of a season if the price reaches your limit. Hon (or goods) are set aside now and returned if the order expires after 4 seasons.</small>
+    <div class="cb"><select id="oSide" class="txt" style="width:auto"><option value="buy">Buy</option><option value="sell">Sell</option></select><input id="oQty" class="txt" type="number" min="1" value="20" style="width:80px"><select id="oRes" class="txt" style="width:auto">${Object.keys(RES).map(r => `<option value="${r}">${RES[r].n}</option>`).join('')}</select><span class="inc" style="align-self:center">at</span><input id="oLim" class="txt" type="number" step="0.1" min="0.1" value="5" style="width:80px"><span class="inc" style="align-self:center">hon each</span><button class="btn sm pri" data-ord>Place</button></div></div>`;
+    h += S.orders.map(o => `<div class="dr"><span>${o.side === 'buy' ? 'Buy' : 'Sell'} ${o.qty} ${RES[o.r].n.toLowerCase()} at ${o.side === 'buy' ? '≤' : '≥'} ${o.limit}<br><small>Now ${o.side === 'buy' ? buyPrice(o.r) : sellPrice(o.r)} · expires ${whenOf(o.until)}</small></span><button class="btn sm" data-ocan="${o.id}">Cancel</button></div>`).join('');
   } else if (POP === 'log') { t = 'Chronicle'; h = `<div class="log">${S.log.map(([m, c]) => `<div class="${c}">${m}</div>`).join('')}</div>`; }
   else if (POP === 'menu') {
     t = 'Menu';
     h = `<p class="inc">${SC.title} · ${DIFF[S.cfg.diff].n} · ${MODES[S.cfg.mode].n}${S.cfg.mode === 'limited' ? ` (${S.cfg.limit} seasons)` : S.cfg.mode === 'score' ? ` (target ${S.cfg.target})` : ''}. Saved automatically in this browser.</p>
     ${Account.cloud() && Account.profile ? `<div class="dr"><span style="display:flex;gap:8px;align-items:center">${emblemSvg(Account.profile.emblem, 32)}<span><b>${esc(Account.profile.name)}</b><br><small>${Account.premium() ? 'Premium' : 'Free plan'}</small></span></span><button class="btn sm" data-m="me">Profile</button></div>` : ''}<div class="mbtns"><button class="btn" data-m="anim">Battle scenes: ${S.cfg.anim === false ? 'off' : 'on'}</button><button class="btn" data-m="tut">Replay tutorial</button><button class="btn" data-m="how">How to play</button><button class="btn" data-m="home">Main menu</button><button class="btn" data-m="restart">Restart this campaign</button></div>`;
   }
-  p.classList.toggle('wide', POP === 'reform');
+  p.classList.toggle('wide', POP === 'reform' || POP === 'market');
   p.innerHTML = `<div class="ph"><b>${t}</b><button class="x" data-pc aria-label="Close">×</button></div>${h}`; p.hidden = false;
   if (!matchMedia('(max-width:700px)').matches) { const btn = document.querySelector(`[data-pop="${POP}"]`).getBoundingClientRect(); p.style.top = (btn.bottom + 6) + 'px'; p.style.left = clamp(btn.left, 8, innerWidth - p.offsetWidth - 8) + 'px'; } else { p.style.top = ''; p.style.left = ''; }
   const on = (sel, fn) => p.querySelectorAll(sel).forEach(b => b.onclick = e => { e.stopPropagation(); fn(b); render(); save(); });
-  on('[data-pc]', () => { POP = null; }); on('[data-tax]', b => { S.tax = +b.dataset.tax; }); on('[data-sell]', () => { S.grain -= 50; S.gold += 30; }); on('[data-buy]', () => { S.gold -= 40; S.grain += 40; });
+  on('[data-pc]', () => { POP = null; }); on('[data-gomkt]', () => { POP = 'market'; });
+ on('[data-mt]', b => { const [side, r, q] = b.dataset.mt.split(':'); trade(r, +q, side); });
+ on('[data-ord]', () => { const side = $('#oSide').value, r = $('#oRes').value, q = Math.max(1, Math.round(+$('#oQty').value || 0)), lim = Math.max(.1, +(+$('#oLim').value || 0).toFixed(1)); if (!placeOrder(side, r, q, lim)) log(side === 'buy' ? 'Not enough hon to back that order.' : 'You do not have that much to sell.', 'w'); });
+ on('[data-ocan]', b => cancelOrder(+b.dataset.ocan, 'cancelled')); on('[data-tax]', b => { S.tax = +b.dataset.tax; }); on('[data-sell]', () => { S.grain -= 50; S.gold += 30; }); on('[data-buy]', () => { S.gold -= 40; S.grain += 40; });
   on('[data-env]', b => sendEnvoy(b.dataset.env)); on('[data-al]', b => { const [g, x] = b.dataset.al.split(':'); signAlliance(g, x); }); on('[data-alend]', b => endAlliance(b.dataset.alend, 'you ended it')); on('[data-tr]', b => { const [f, l] = b.dataset.tr.split(':'); if (+l === 0) breakTreaty(f, false); else signTreaty(f, +l); });
   on('[data-hire]', () => { S.gold -= has('spyschool') ? 25 : 40; const ag = newAgent(); S.agents.push(ag); log(`${ag.name} joins your spy network.`); });
   on('[data-recall]', b => { const ag = S.agents.find(a => a.id === +b.dataset.recall); if (ag) { log(`${ag.name} is recalled from ${F[ag.at].n}.`); recallAgent(ag); } });

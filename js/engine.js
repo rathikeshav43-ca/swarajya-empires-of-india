@@ -97,10 +97,10 @@ function newState(id, cfg) {
     spies: {}, agents: [], ref: { done: [], cur: null, left: 0 }, coal: {}, treaty: {}, plans: {}, dead: {}, sieges: {}, crowned: false, peak: 0, allies: {}, gc: false, battleQ: [] };
   for (const f of POWKEYS) { S.anger[f] = SC.anger[f] ?? 30; S.cd[f] = 0; S.treaty[f] = 0; }
   for (const [nid, [o, g, w]] of Object.entries(SC.init))
-    S.nodes[nid] = { o, g, cap: Math.round(g * 1.3), u: Z(), t: Z(), hp: H(), rec: Z(), lv: { walls: w, fields: 0, market: 0, barracks: 0, dock: 0, watch: 0 }, built: 0, mor: 70, fat: 0, gov: 0 };
+    S.nodes[nid] = { o, g, cap: Math.round(g * 1.3), u: Z(), t: Z(), hp: H(), rec: Z(), lv: { walls: w, fields: 0, market: 0, barracks: 0, dock: 0, watch: 0, workshop: 0 }, built: 0, mor: 70, fat: 0, gov: 0 };
   for (const [nid, u] of Object.entries(SC.start)) Object.assign(S.nodes[nid].u, u);
   for (const [nid, b] of Object.entries(SC.startBuild || {})) Object.assign(S.nodes[nid].lv, b);
-  S.agents.push(newAgent());
+  S.agents.push(newAgent()); initEconomy();
   log(SC.intro, 'g');
 }
 
@@ -138,8 +138,8 @@ function income() {
   for (const k of mine()) {
     const n = S.nodes[k]; if (n.remit === S.turn) continue;
     let g = (F[k].t === 'c' ? 10 : 6) + n.lv.market * (has('guilds') ? 8 : 5);
-    if (n.mor < 40) { unrest += Math.round(g / 2); g = g / 2; }
-    base += g; gb += 3; fld += n.lv.fields * (has('survey') ? 6 : 4);
+    const mf = morF(n.mor); unrest += Math.round(g * (1 - mf)); g = g * mf;
+    base += g; gb += 3 * mf; fld += n.lv.fields * (has('survey') ? 6 : 4) * mf;
   }
   const taxM = [.7, 1, 1.35][S.tax], refM = (has('direct') ? 1.15 : 1) * (has('mint') ? 1.1 : 1);
   let g = Math.round(base * taxM * refM); const leakAmt = Math.round(g * (S.leak || 0)); g -= leakAmt;
@@ -150,6 +150,7 @@ function income() {
   const upk = {}; UN.forEach(x => upk[x.k] = 0);
   troopNodes().forEach(k => { const all = nodeU(S.nodes[k]); UN.forEach(x => upk[x.k] += all[x.k] * x.gr); });
   const up = Math.ceil(Object.values(upk).reduce((a, b) => a + b, 0));
+  gb = Math.round(gb); fld = Math.round(fld);
   return { gold: g + trade - debt, trade, debt, base: Math.round(base), unrest, taxM, refM, leakAmt, grain: gb + fld - up, gb, fld, upk, up };
 }
 
@@ -171,10 +172,14 @@ const lift = (from) => Math.ceil(sumU(from) / 15);
 const CATS = { mil: 'Military', eco: 'Economy', adm: 'Administration', int: 'Intelligence', sea: 'Navy' };
 const REF = [
   { k: 'drill', cat: 'mil', tier: 1, base: 'Infantry drill', d: 'Infantry fight 15% better in every battle.', c: 50, t: 2 },
+  { k: 'stud', cat: 'mil', tier: 1, base: 'Horse breeding', d: 'Royal stud farms: horse output +50%.', c: 55, t: 2 },
+  { k: 'powder', cat: 'mil', tier: 2, base: 'Saltpetre refining', d: 'Gunpowder works: saltpetre output +50%.', c: 65, t: 2 },
   { k: 'engineers', cat: 'mil', tier: 2, base: 'Fort engineering', d: 'Stepped bastions, hidden gates, rock-cut tanks. Wall upgrades cost 30% less.', c: 70, t: 2 },
   { k: 'guerrilla', cat: 'mil', tier: 2, base: 'Light-cavalry doctrine', d: 'Strike, scatter, strike again. Cavalry far stronger in the field; your forts defend 15% better.', c: 80, t: 3 },
   { k: 'cannon', cat: 'mil', tier: 3, base: 'Cannon foundry', d: 'Unlocks cannon, which bombard from range, and assaults on forts +25%.', c: 120, t: 3, need: () => !SC.tradePower || !alive(SC.tradePower) || S.anger[SC.tradePower] < 40 },
   { k: 'mahouts', cat: 'mil', tier: 3, base: 'Elephant corps', d: 'Trained mahouts: elephants stop panicking under fire and cost 20% less.', c: 90, t: 3 },
+  { k: 'forestry', cat: 'eco', tier: 1, base: 'Forest management', d: 'Woodcutters and charcoal burners: wood output +50%.', c: 45, t: 2 },
+  { k: 'mining', cat: 'eco', tier: 2, base: 'Mines and quarries', d: 'Deep shafts and better tools: iron and stone output +50%.', c: 75, t: 3 },
   { k: 'survey', cat: 'eco', tier: 1, base: 'Land survey', d: 'Measure every field and set fair rents. Fields give +6 grain instead of +4.', c: 60, t: 2 },
   { k: 'guilds', cat: 'eco', tier: 2, base: 'Trade guilds', d: 'Each market level gives +8 hon instead of +5.', c: 70, t: 2 },
   { k: 'direct', cat: 'eco', tier: 2, base: 'Direct revenue collection', d: 'Abolish tax-farmers and pay officials salaries. +15% hon, but local chiefs anger +15.', c: 80, t: 3 },
@@ -198,7 +203,8 @@ const BLD = [
   { k: 'market', n: 'Market', d: '+5 hon each season', max: 2, cost: [40, 80] },
   { k: 'barracks', n: 'Barracks', d: 'Unlocks archers and cavalry; more recruits a season', max: 2, cost: [45, 90] },
   { k: 'watch', n: 'Watchtower', d: 'See two roads out instead of one', max: 1, cost: [35] },
-  { k: 'dock', n: 'Dockyard', d: '+3 warships: guard the coast and carry troops by sea', max: 2, cost: [60, 100], coast: 1 }
+  { k: 'dock', n: 'Dockyard', d: '+3 warships: guard the coast and carry troops by sea', max: 2, cost: [60, 100], coast: 1 },
+  { k: 'workshop', n: 'Workshop', d: '+1 per level to each special resource this fort produces (iron, horses, saltpetre, extra timber or stone)', max: 2, cost: [40, 80] }
 ];
 const bCost = (B, L) => Math.round((B.cost[L] || 0) * (B.k === 'walls' && has('engineers') ? .7 : 1));
 
@@ -364,7 +370,7 @@ const goalMet = () => mine().length >= SC.goal.forts && SC.goal.keys.every(k => 
 function endTurn() {
   if (S.over) return;
   const mark = S.logN; S.sel = null;
-  const inc = income(); S.gold = Math.max(0, S.gold + inc.gold); if (S.debt > 0) S.debt--; S.grain += inc.grain;
+  const inc = income(); S.gold = Math.max(0, S.gold + inc.gold); if (S.debt > 0) S.debt--; S.grain += inc.grain; produce(); marketSeason();
   S.loy = clamp(S.loy + [2, 0, -3][S.tax] + (has('council') ? 1 : 0), has('courts') ? 20 : 0, 100);
   if (S.grain < 0) { S.grain = 0; S.loy = clamp(S.loy - 6, 0, 100); troopNodes().forEach(k => { const n = S.nodes[k]; scaleU(n.u, .95); scaleU(n.t, .95); }); log('Granaries are empty: troops desert and loyalty falls.', 'w'); }
   if (S.loy < 25) { mine().forEach(k => { const n = S.nodes[k]; n.u.inf = Math.floor(n.u.inf * .93); }); log('Low loyalty: soldiers slip away to their villages.', 'w'); }

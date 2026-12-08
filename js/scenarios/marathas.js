@@ -74,3 +74,10 @@ SCEN.marathas = {
   start: { torna: { inf: 30, cav: 6, arc: 5 }, pune: { inf: 15 } },
   intro: 'You raise the saffron flag over Torna and Pune. Swarajya begins.'
 };
+/* special resources by region (every fort also yields a little wood and stone) */
+SCEN.marathas.res = {
+  javli: { wood: 4 }, pratapgad: { wood: 3 }, raigad: { stone: 2 }, rajgad: { stone: 2 }, torna: { stone: 1 },
+  lohagad: { iron: 2 }, panhala: { iron: 2, stone: 2 }, vishalgad: { wood: 2 }, sindhudurg: { saltpetre: 1, wood: 1 },
+  chakan: { horses: 2 }, shivneri: { stone: 2 }, salher: { iron: 1 }, aurangabad: { horses: 4, iron: 1 }, bijapur: { horses: 3, iron: 2 },
+  surat: { saltpetre: 3 }, mumbai: { saltpetre: 2, iron: 1 }, janjira: { wood: 2 }, wai: { horses: 1 }, pune: {}, kondana: { stone: 1 }, purandar: { stone: 1 }
+};

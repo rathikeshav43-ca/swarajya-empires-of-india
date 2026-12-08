@@ -62,6 +62,7 @@
 <div class="stat" id="stats"></div>
 <nav class="acts" aria-label="Kingdom">
 <button class="btn tb" data-pop="treasury">Treasury</button>
+<button class="btn tb" data-pop="market">Market</button>
 <button class="btn tb" data-pop="diplo">Diplomacy</button>
 <button class="btn tb" data-pop="intel">Spies</button>
 <button class="btn tb" data-pop="reform">Tech tree</button>
@@ -79,7 +80,7 @@
 <defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10z" fill="context-stroke"/></marker></defs>
 <g id="bgL"></g><g id="roads"></g><g id="marches"></g><g id="nodes"></g>
 </svg>
-<div class="zoom"><button class="btn" id="zIn" aria-label="Zoom in">+</button><button class="btn" id="zOut" aria-label="Zoom out">&minus;</button><button class="btn" id="zFit" aria-label="Show whole map" style="font-size:14px">Fit</button></div>
+<div class="zoom"><button class="btn" id="zIn" aria-label="Zoom in">+</button><button class="btn" id="zOut" aria-label="Zoom out">&minus;</button><button class="btn" id="zFit" aria-label="Show whole map" style="font-size:14px">Fit</button><button class="btn" id="zRes" aria-label="Show resources on the map" style="font-size:13px">Res</button></div>
 <div class="ctx" id="ctx" hidden></div>
 <div class="hint" id="hint" hidden></div>
 <div class="toast" id="toast" hidden></div>
@@ -101,6 +102,7 @@
 <script src="js/scenarios/mewar.js"></script>
 <script src="js/scenarios/cholas.js"></script>
 <script src="js/engine.js"></script>
+<script src="js/economy.js"></script>
 <script src="js/events.js"></script>
 <script src="js/battle.js"></script>
 <script src="js/ui.js"></script>

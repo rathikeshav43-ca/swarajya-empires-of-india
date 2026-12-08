@@ -69,4 +69,15 @@ const EVENTS = [
     { l: 'Confirm their old customs and officials', d: 'That fort’s morale +20, −20 hon', f: () => { const k = mine().sort((a, b) => S.nodes[a].mor - S.nodes[b].mor)[0]; S.nodes[k].mor = Math.min(100, S.nodes[k].mor + 20); S.gold = Math.max(0, S.gold - 20); return `${F[k].n} settles down.`; } },
     { l: 'Make an example of the ringleaders', d: 'That fort’s morale +5 now, kingdom loyalty −4', f: () => { const k = mine().sort((a, b) => S.nodes[a].mor - S.nodes[b].mor)[0]; S.nodes[k].mor = Math.min(100, S.nodes[k].mor + 5); lo(-4); return `Fear keeps ${F[k].n} quiet, for now.`; } }] }
 ];
+EVENTS.push(
+  { k: 'eco', title: 'A great horse fair', text: 'Horse traders from the north set up a fair. Prices will drop for a while.', ch: [
+    { l: 'Let the fair run freely', d: 'Horse prices fall', f: () => { S.press.horses = (S.press.horses || 0) - .5; return 'Strings of horses fill the market.'; } },
+    { l: 'Tax the traders', d: '+30 hon, smaller price drop', f: () => { S.gold += 30; S.press.horses = (S.press.horses || 0) - .2; return 'The treasury gains; some traders move on.'; } }] },
+  { k: 'eco', title: 'Iron runs short', text: 'Every court is arming. Smiths everywhere are bidding for iron.', ch: [
+    { l: 'Sell your iron while it is dear', d: 'Iron prices rise', f: () => { S.press.iron = (S.press.iron || 0) + .7; return 'Iron is suddenly precious. Check the Market.'; } },
+    { l: 'Hoard and prepare', d: '+5 iron from royal stores, prices rise', f: () => { S.res.iron = (S.res.iron || 0) + 5; S.press.iron = (S.press.iron || 0) + .7; return 'Your stores are opened to your own smiths.'; } }] },
+  { k: 'eco', title: 'Timber from the forests', text: 'A forest chief offers a large stock of seasoned teak.', ch: [
+    { l: 'Buy it', d: '\u221230 hon, +25 wood', f: () => { if (S.gold < 30) return 'You cannot afford it this season.'; S.gold -= 30; S.res.wood = (S.res.wood || 0) + 25; return 'Logs arrive by river and road.'; } },
+    { l: 'Decline', d: 'No change', f: () => 'He sells to someone else.' }] }
+);
 function eventPool() { return EVENTS.filter(e => !e.cond || e.cond()); }

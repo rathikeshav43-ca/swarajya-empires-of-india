@@ -69,3 +69,10 @@ SCEN.mewar = {
   start: { kumbhalgarh: { inf: 25, cav: 12, arc: 10 }, gogunda: { inf: 15, arc: 10 }, udaipur: { inf: 10 } },
   intro: 'From the walls of Kumbhalgarh you swear never to bow to the emperor, and never to rest until Chittor is free.'
 };
+/* special resources by region (every fort also yields a little wood and stone) */
+SCEN.mewar.res = {
+  kumbhalgarh: { stone: 3 }, gogunda: { wood: 2 }, udaipur: {}, haldighati: { wood: 1 }, chavand: { wood: 3 },
+  jodhpur: { horses: 4 }, merta: { horses: 2 }, ajmer: { saltpetre: 2 }, amber: { iron: 3 }, ranthambore: { wood: 3 },
+  chittor: { stone: 3, iron: 1 }, mandalgarh: { stone: 2 }, bundi: { saltpetre: 2 }, deogarh: { iron: 1 }, sirohi: { iron: 2 },
+  idar: { stone: 2 }, dungarpur: { wood: 3 }, banswara: { wood: 3 }, ahmedabad: { saltpetre: 3, horses: 2 }
+};

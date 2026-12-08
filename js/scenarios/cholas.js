@@ -77,3 +77,10 @@ SCEN.cholas = {
   startBuild: { nagapattinam: { dock: 1 } },
   intro: 'The drums of Thanjavur sound. The fleet waits at Nagapattinam, and the eastern sea lies open.'
 };
+/* special resources by region (every fort also yields a little wood and stone) */
+SCEN.cholas.res = {
+  thanjavur: {}, nagapattinam: { wood: 2 }, kanchi: { stone: 2 }, talakad: { wood: 2 }, banavasi: { wood: 3 }, kalyani: { iron: 3, horses: 2 },
+  vengi: { horses: 1 }, mahodayapuram: { wood: 4 }, kollam: { saltpetre: 1, wood: 2 }, madurai: { stone: 2 }, tirunelveli: { iron: 1 },
+  mantai: { saltpetre: 1 }, anuradhapura: { stone: 2 }, polonnaruwa: { iron: 1 }, nicobar: { wood: 2 }, pegu: { wood: 3, iron: 1 },
+  tambralinga: { iron: 2 }, kedah: { iron: 2, saltpetre: 1 }, pannai: { wood: 2 }, palembang: { saltpetre: 2, horses: 1 }
+};
