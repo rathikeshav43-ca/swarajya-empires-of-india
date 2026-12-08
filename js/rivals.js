@@ -93,7 +93,7 @@ function rivalTurn() {
     if (S.rcd[f] > 0 || S.armies.some(x => x.rv && x.f === f)) continue;
     const foes = P.filter(g => atWar(f, g));
     let vs = foes.length ? pick(foes) : null;
-    if (!vs && Math.random() < T.expand && S.anger[f] < TH1()) vs = 'N';
+    if (!vs && Math.random() < T.expand * D_().army && S.anger[f] < TH1()) vs = 'N';
     if (!vs) continue;
     const from = rvStage(f, vs); if (!from) continue;
     const [b0, k0] = armyBase(f, [25, 2]);

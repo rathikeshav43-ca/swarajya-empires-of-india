@@ -91,8 +91,8 @@ SCEN.india1707 = {
  "heroCap": "satara",
  "army": {
   "M": [
-   42,
-   3
+   34,
+   2.4
   ],
   "A": [
    28,
@@ -208,7 +208,7 @@ SCEN.india1707 = {
  "hillUnit": "inf",
  "ruler": "Chhatrapati",
  "goal": {
-  "forts": 22,
+  "forts": 20,
   "keys": [
    "delhi",
    "aurangabad"
@@ -1161,7 +1161,7 @@ SCEN.india1707 = {
   ],
   "delhi": [
    "M",
-   160,
+   130,
    3
   ],
   "agra": [

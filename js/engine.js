@@ -13,10 +13,10 @@ let POWKEYS = ['A', 'M', 'D', 'E', 'L']; // set per scenario: every faction exce
 const naval = f => (SC.naval || []).includes(f);
 
 const DIFF = [
-  { n: 'Easy', d: 'Rich start, smaller enemy armies, slow-tempered rivals.', gold: 1.5, army: .75, ang: .75, rev: .6, th: [65, 85], thH: [70, 90] },
-  { n: 'Normal', d: 'The intended balance.', gold: 1, army: 1, ang: 1, rev: 1, th: [50, 70], thH: [60, 80] },
-  { n: 'Hard', d: 'Leaner start, bigger armies, quicker anger.', gold: .75, army: 1.25, ang: 1.25, rev: 1.3, th: [40, 60], thH: [55, 75] },
-  { n: 'Brutal', d: 'Every season is a fight for survival.', gold: .6, army: 1.5, ang: 1.5, rev: 1.6, th: [30, 50], thH: [50, 70] }
+  { n: 'Easy', d: 'Rich start, smaller enemy armies, slow-tempered rivals.', gold: 1.6, army: .65, ang: .65, rev: .5, opp: 0, th: [65, 85], thH: [72, 92] },
+  { n: 'Normal', d: 'The intended balance.', gold: 1, army: 1, ang: 1, rev: 1, opp: .35, th: [50, 70], thH: [60, 80] },
+  { n: 'Hard', d: 'Leaner start, bigger armies, quicker anger.', gold: .75, army: 1.25, ang: 1.25, rev: 1.3, opp: .7, th: [40, 60], thH: [55, 75] },
+  { n: 'Brutal', d: 'Every season is a fight for survival.', gold: .6, army: 1.55, ang: 1.5, rev: 1.6, opp: 1.1, th: [30, 50], thH: [50, 70] }
 ];
 const MODES = {
   conquest: { n: 'Conquest', d: 'Reach the goal (forts plus key forts), then claim victory. Fewer seasons is better.' },
@@ -129,7 +129,7 @@ function fairStart() {
     const n = S.nodes[id], f = own[id], isCap = caps[f] === id;
     n.u = Z(); n.t = Z(); n.hp = H(); n.mor = 60; n.lv.walls = isCap ? 2 : 1;
     if (f === 'S') { n.o = 'S'; n.g = 0; Object.assign(n.u, isCap ? FAIR.cap : FAIR.fort); }
-    else { n.o = f || 'N'; n.g = f ? (isCap ? FAIR.capG : FAIR.fortG) : FAIR.chiefG; }
+    else { n.o = f || 'N'; n.g = Math.round((f ? (isCap ? FAIR.capG : FAIR.fortG) : FAIR.chiefG) * DIFF[S.cfg.diff].army); }
     n.cap = Math.round(n.g * 1.3);
   }
   for (const f of POWKEYS) S.anger[f] = 25;
@@ -442,6 +442,8 @@ function endTurn() {
   const big = (SC.landPowers || [])[0], f0 = S.f0 || 2; if (big && alive(big)) { if (m >= Math.max(6, f0 + 4)) anger(big, m >= Math.max(10, f0 + 8) ? 2 : 1); } // growing beyond your start alarms the great power
   for (const [f, c] of Object.entries(CAP)) if (alive(f) && ADJ[c] && ADJ[c].some(k => S.nodes[k].o === 'S')) anger(f, 2);
   for (const f of (SC.landPowers || [])) if (alive(f) && !S.treaty[f] && !S.allies[f] && mine().some(k => ADJ[k].some(y => S.nodes[y].o === f)) && Math.random() < .6) { S.anger[f] = Math.min(100, S.anger[f] + 1); }
+  // the weak invite attack: on harder levels a much stronger neighbour grows hostile over time
+  { const opp = S.turn > 8 ? D_().opp || 0 : 0, ss = strength('S'); if (opp) for (const f of (SC.landPowers || [])) if (alive(f) && !S.treaty[f] && !S.allies[f] && strength(f) > ss * 1.3 && mine().some(k => LADJ[k].some(y => S.nodes[y].o === f))) { const v = Math.floor(opp) + (Math.random() < opp % 1 ? 1 : 0); if (v) anger(f, v); } }
   balanceOfPower();
   for (const ag of [...S.agents]) { if (!ag.at) continue; const n = S.nodes[ag.at]; if (ag.until <= S.turn + 1 || n.o === 'S') { log(`${ag.name} returns from ${F[ag.at].n}.`); recallAgent(ag); continue; } if (n.o !== 'N' && n.lv.walls >= 2 && Math.random() < (has('spyschool') ? .04 : .08)) agentCaught(ag, 'by a suspicious guard'); }
   for (const f of POWKEYS) { if (S.treaty[f] && S.anger[f] >= 50) breakTreaty(f, false); }

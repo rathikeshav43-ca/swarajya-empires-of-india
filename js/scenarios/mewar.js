@@ -29,7 +29,7 @@ SCEN.mewar = {
   rivals: {},
   seaPower: null, tradePower: null,
   capitals: { A: 'amber', M: 'ajmer' },
-  army: { A: [25, 2], M: [36, 2.5] },
+  army: { A: [25, 2], M: [40, 3] },
   mix: { A: { inf: .4, arc: .1, cav: .45, ele: .02, gun: .01 }, M: { inf: .38, arc: .12, cav: .38, ele: .015, gun: .03 } },
   fm: { A: 1.05, M: 1.1, N: 1 },
   anger: { A: 35, M: 40, L: 30 },
@@ -65,7 +65,7 @@ SCEN.mewar = {
   },
   roads: [['jodhpur','merta'],['merta','ajmer'],['ajmer','amber'],['ajmer','deogarh'],['ajmer','mandalgarh'],['amber','ranthambore'],['ranthambore','bundi'],['bundi','mandalgarh'],['bundi','chittor'],['mandalgarh','chittor'],['jodhpur','kumbhalgarh'],['jodhpur','sirohi'],['sirohi','kumbhalgarh'],['sirohi','idar'],['deogarh','kumbhalgarh'],['deogarh','haldighati'],['kumbhalgarh','haldighati'],['kumbhalgarh','gogunda'],['haldighati','gogunda'],['gogunda','udaipur'],['haldighati','chittor'],['udaipur','chittor'],['udaipur','chavand'],['chavand','idar'],['chavand','dungarpur'],['chavand','banswara'],['dungarpur','idar'],['dungarpur','banswara'],['banswara','chittor'],['idar','ahmedabad'],['sirohi','ahmedabad']],
   seaLanes: [],
-  init: { kumbhalgarh:['S',0,3], gogunda:['S',0,1], udaipur:['S',0,0], haldighati:['N',15,0], deogarh:['N',25,1], sirohi:['N',30,1], idar:['N',30,1], dungarpur:['N',25,1], banswara:['N',25,1], chavand:['N',20,1], jodhpur:['N',50,2], merta:['M',40,1], ajmer:['M',160,2], mandalgarh:['M',45,2], chittor:['M',75,3], ranthambore:['M',80,3], ahmedabad:['M',90,1], amber:['A',120,3], bundi:['A',50,2] },
+  init: { kumbhalgarh:['S',0,3], gogunda:['S',0,1], udaipur:['S',0,0], haldighati:['N',15,0], deogarh:['N',25,1], sirohi:['N',30,1], idar:['N',30,1], dungarpur:['N',25,1], banswara:['N',25,1], chavand:['N',20,1], jodhpur:['N',50,2], merta:['M',40,1], ajmer:['M',160,2], mandalgarh:['M',45,2], chittor:['M',100,3], ranthambore:['M',80,3], ahmedabad:['M',90,1], amber:['A',120,3], bundi:['A',50,2] },
   start: { kumbhalgarh: { inf: 25, cav: 12, arc: 10 }, gogunda: { inf: 15, arc: 10 }, udaipur: { inf: 10 } },
   intro: 'From the walls of Kumbhalgarh you swear never to bow to the emperor, and never to rest until Chittor is free.'
 };

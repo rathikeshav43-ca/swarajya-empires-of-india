@@ -298,7 +298,7 @@ SCEN.world1750 = {
   "drill"
  ],
  "goal": {
-  "forts": 30,
+  "forts": 36,
   "keys": [
    "paris",
    "quebec"
@@ -306,7 +306,7 @@ SCEN.world1750 = {
   "crown": "Rule the waves",
   "win": "Empire on which the sun never sets"
  },
- "gold": 260,
+ "gold": 200,
  "intro": "London is the richest city in Europe and the Royal Navy rules the sea lanes. France stands against you in Europe, America and India.",
  "hist": "Britain fought France across the world in the Seven Years’ War (1756–1763): Clive won at Plassey in 1757, Wolfe took Quebec in 1759, and the peace of 1763 gave Britain Canada and supremacy in India. The thirteen American colonies broke away in 1776–1783, but the empire kept growing.",
  "persp": {
@@ -2355,7 +2355,7 @@ SCEN.world1750 = {
   ],
   "paris": [
    "M",
-   140,
+   180,
    3
   ],
   "brest": [
@@ -2365,7 +2365,7 @@ SCEN.world1750 = {
   ],
   "quebec": [
    "M",
-   60,
+   90,
    3
   ],
   "louisiana": [

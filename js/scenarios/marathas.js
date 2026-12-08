@@ -34,7 +34,7 @@ SCEN.marathas = {
   army: { A: [25, 2], M: [35, 3], D: [20, 1.5] },
   mix: { A: { inf: .5, arc: .15, cav: .3, ele: .012, gun: .015 }, M: { inf: .42, arc: .12, cav: .36, ele: .01, gun: .03 }, D: { inf: .7, arc: .3 } },
   fm: { A: 1, M: 1.1, D: 1, E: 1.1, N: 1 },
-  anger: { A: 40, M: 30, D: 45, E: 20, L: 35 },
+  anger: { A: 32, M: 30, D: 40, E: 20, L: 32 },
   coalitions: {
     MD: { n: 'Mughal–Siddi pact', a: 'M', b: 'D', at: [60, 50], d: 'Siddi fleets raid more often and Mughal armies bring extra guns.' },
     AM: { n: 'Bijapur–Mughal truce', a: 'A', b: 'M', at: [70, 70], d: 'Your two great enemies stop fighting each other. Their armies muster faster and larger.' },
@@ -43,7 +43,7 @@ SCEN.marathas = {
   units: { inf: 'Mavle infantry' },
   hillUnit: 'inf',
   ruler: 'Chhatrapati',
-  goal: { forts: 14, keys: ['raigad', 'panhala'], crown: 'Claim the crown', win: 'Crowned Chhatrapati' },
+  goal: { forts: 12, keys: ['raigad', 'panhala'], crown: 'Claim the crown', win: 'Crowned Chhatrapati' },
   gold: 150,
   nodes: {
     surat: { n: 'Surat', x: 150, y: 40, t: 'c', coast: 1, i: 'The richest Mughal port. Its customs house is famous across the Indian Ocean.' },
