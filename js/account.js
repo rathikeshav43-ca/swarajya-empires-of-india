@@ -69,7 +69,7 @@ const Account = {
     <p class="inc" style="margin:8px 0 4px">Emblem</p><div class="embl">${Object.keys(EMBLEMS).map(k => `<label><input type="radio" name="pfEm" value="${k}" ${d.emblem === k ? 'checked' : ''}>${emblemSvg(k, 44)}</label>`).join('')}</div>
     <p class="inc" style="margin:10px 0 4px">Favourite realm</p><div class="opt">${Object.values(SCEN).map(s => `<label><input type="radio" name="pfRealm" value="${s.id}" ${d.realm === s.id ? 'checked' : ''}><span><b>${s.title}</b><small>${s.era}</small></span></label>`).join('')}</div>
     <p class="inc" style="margin:10px 0 4px">Your age</p><div class="opt">${Object.entries(AGE).map(([k, v]) => `<label><input type="radio" name="pfAge" value="${k}" ${d.ageBand === k ? 'checked' : ''}><span><b>${v}</b>${k !== '18+' ? '<small>A parent or guardian will need to give consent.</small>' : ''}</span></label>`).join('')}</div>
-    <p class="inc">We store only these four things plus your campaign saves. No phone number, school or birth date. You can delete it all at any time from your profile.</p><p class="inc" id="pfErr" style="color:var(--red)"></p>`,
+    <p class="inc">We store only these four things plus your campaign saves. No phone number, school or birth date. You can delete it all at any time from your profile. By continuing you agree to the <a href="legal/terms.html" target="_blank" rel="noopener">terms</a> and <a href="legal/privacy.html" target="_blank" rel="noopener">privacy policy</a>.</p><p class="inc" id="pfErr" style="color:var(--red)"></p>`,
       [['Continue', () => this.submitProfile(), 'pri'], ['Sign out', async () => { closeM(); await this.be.signOut(); }]]);
   },
   readDraft() {
@@ -124,7 +124,7 @@ const Account = {
   upsell() {
     modal(`<p class="kick">Today’s free campaign is used</p><h2>Come back tomorrow, or go Premium</h2>
     <p>Free players can start one new campaign a day on any map. You can still <b>continue</b> any campaign you have started: use Continue on its card.</p>
-    <p><b>Premium: ₹${CFG.price} for a whole year.</b> Start as many campaigns as you like, on every map, with no ads.</p>`,
+    <p><b>Premium: ₹${CFG.price} for a whole year.</b> Start as many campaigns as you like, on every map, with no ads.</p><p class="inc">One-time payment, no automatic renewal. <a href="legal/refund.html" target="_blank" rel="noopener">Refund policy</a> · <a href="legal/terms.html" target="_blank" rel="noopener">Terms</a></p>`,
       [[`Go Premium: ₹${CFG.price} a year`, () => this.buy(), 'pri'], ['Maybe tomorrow', closeM]]);
   },
   async buy() {

@@ -24,7 +24,7 @@ const TR = (() => {
   }
 
   function build(SC) {
-    const [vx, vy, vw, vh] = SC.view, g = .42, W = Math.ceil(vw * g), H = Math.ceil(vh * g);
+    const [vx, vy, vw, vh] = SC.view, g = Math.min(.42, Math.sqrt(420000 / (SC.view[2] * SC.view[3]))), W = Math.ceil(vw * g), H = Math.ceil(vh * g);
     const doc = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg">${SC.bg}</svg>`, 'image/svg+xml');
     const els = [...doc.documentElement.children];
     const shape = el => { const t = el.tagName, a = k => +(el.getAttribute(k) || 0), p = new Path2D(); if (t === 'path') p.addPath(new Path2D(el.getAttribute('d'))); else if (t === 'rect') p.rect(a('x'), a('y'), a('width') || vw, a('height') || vh); else if (t === 'ellipse') p.ellipse(a('cx'), a('cy'), a('rx'), a('ry'), 0, 0, Math.PI * 2); else return null; return p; };
@@ -48,14 +48,17 @@ const TR = (() => {
     const ridges = samplePaths(ridgeD, 8).flat(), rivers = samplePaths(riverD, 8).flat();
     const bb = (pts, m) => pts.length ? [Math.min(...pts.map(p => p[0])) - m, Math.min(...pts.map(p => p[1])) - m, Math.max(...pts.map(p => p[0])) + m, Math.max(...pts.map(p => p[1])) + m] : [1, 1, 0, 0];
     const rb = bb(ridges, 90), vb = bb(rivers, 40), inB = (b, x, y) => x >= b[0] && y >= b[1] && x <= b[2] && y <= b[3];
-    const near = (pts, x, y, lim) => { let m = lim * lim; for (const [px, py] of pts) { const dx = px - x, dy = py - y, d = dx * dx + dy * dy; if (d < m) m = d; } return Math.sqrt(m); };
+    // spatial buckets so each pixel only checks nearby ridge and river points
+    const bucket = (pts, cs) => { const m = new Map(); for (const p of pts) { const k = Math.floor(p[0] / cs) + ',' + Math.floor(p[1] / cs); if (!m.has(k)) m.set(k, []); m.get(k).push(p); } return { m, cs }; };
+    const RB = bucket(ridges, 90), VB2 = bucket(rivers, 40);
+    const near = (B, x, y, lim) => { let m = lim * lim; const cx = Math.floor(x / B.cs), cy = Math.floor(y / B.cs); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const a = B.m.get((cx + i) + ',' + (cy + j)); if (!a) continue; for (const [px, py] of a) { const dx = px - x, dy = py - y, d = dx * dx + dy * dy; if (d < m) m = d; } } return Math.sqrt(m); };
     const hgt = new Float32Array(W * H), wet = new Float32Array(W * H);
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
       const k = j * W + i; if (!land[k] && inl[k] < .02) continue;
       const x = vx + i / g, y = vy + j / g;
       let h = .22 + fbm(x / 70, y / 70) * .32;
-      const dr = inB(rb, x, y) ? near(ridges, x, y, 90) : 99; if (dr < 90) { const t = Math.exp(-((dr / 30) ** 2)); h += t * (.55 + ridged(x / 22, y / 22) * .55); }
-      const dv = inB(vb, x, y) ? near(rivers, x, y, 40) : 99; if (dv < 40) { const t = Math.exp(-((dv / 15) ** 2)); h -= t * .22; wet[k] = t; }
+      const dr = inB(rb, x, y) ? near(RB, x, y, 90) : 99; if (dr < 90) { const t = Math.exp(-((dr / 30) ** 2)); h += t * (.55 + ridged(x / 22, y / 22) * .55); }
+      const dv = inB(vb, x, y) ? near(VB2, x, y, 40) : 99; if (dv < 40) { const t = Math.exp(-((dv / 15) ** 2)); h -= t * .22; wet[k] = t; }
       h *= .35 + .65 * Math.min(1, inl[k] * 1.4);
       hgt[k] = h;
     }

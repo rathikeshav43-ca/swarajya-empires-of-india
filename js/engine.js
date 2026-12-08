@@ -104,6 +104,7 @@ function newState(id, cfg) {
   for (const [nid, b] of Object.entries(SC.startBuild || {})) Object.assign(S.nodes[nid].lv, b);
   if (cfg.start === 'fair') fairStart();
   S.f0 = Object.values(S.nodes).filter(n => n.o === 'S').length;
+  S.ref.done = [...(SC.startTech || [])];
   S.agents.push(newAgent()); initEconomy();
   log(SC.intro, 'g');
   if (cfg.start === 'fair') log('Fair start: every power begins with the same number of forts and the same strength. Each power\u2019s armies grow with the forts it holds.', 'g');

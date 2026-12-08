@@ -125,3 +125,9 @@ Ideas for next maps: the Delhi Sultanate, Vijayanagara, the Ahoms, Ranjit Singh'
 ## Game types (v3.7)
 - **Historical storyline:** real starting forts and armies, rivals slow to anger (war at anger 60, a second army at 80 on Normal), goals of Conquest, Limited seasons or Score race, and a comparison with real history at the end.
 - **Open world:** endless play from a fair start. Every power, the player included, gets its capital plus the same number of nearby forts and equal garrisons; the rest go to local chiefs. Each power's armies grow with the forts it holds, so taking its forts weakens it. Rivals anger faster (war at 50 on Normal).
+
+## v4: bigger maps, any side, living rivals, legal pages
+- **New maps:** India 1707 (provinces), Asia 1526 (kingdoms) and World 1750 (empires and colonies), built with `tools/genmap.py` from the specs in `tools/maps/`. Edit a spec and run `python3 tools/genmap.py tools/maps/<map>.py` to regenerate; the script checks spacing, offshore points and connectivity.
+- **Play as any power:** every map offers each rival with a capital as a playable side, with its own ruler, opening, goal and a "What really happened" note on the end screen (`js/perspective.js`).
+- **Rival powers act on their own:** they expand into chiefs' lands, fight and make peace with each other, and form pacts against a dominant power (`js/rivals.js`). The Diplomacy panel lists their wars and pacts.
+- **Legal pages:** `legal/privacy.html`, `terms.html`, `refund.html`, `contact.html`, linked from the home page, the profile form and the premium offer. Fill in the highlighted placeholders before going live.

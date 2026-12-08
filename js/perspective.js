@@ -20,6 +20,7 @@ function perspective(base, X) {
     if (o === X) {
       const u = {}; for (const [k, v] of Object.entries(mixX)) { const c = Math.round(g * .6 * v); if (c) u[k] = c; } // a standing army the land can feed
       if (!Object.keys(u).length) u.inf = Math.max(10, g);
+      if (u.ele > 2) u.ele = 2; if (u.gun > 4) u.gun = 4; // elephants and guns are costly to feed and rare
       sc.init[id] = ['S', 0, w]; sc.start[id] = u;
     } else if (o === 'S') {
       const u = (base.start || {})[id] || {}; const g2 = Math.max(15, Object.values(u).reduce((a, b) => a + b, 0) + 10);
@@ -46,13 +47,14 @@ function perspective(base, X) {
   sc.coalitions = {};
   for (const [k, c] of Object.entries(base.coalitions || {})) sc.coalitions[k] = Object.assign({}, c, { n: `${c.a === 'L' ? base.fac.N[0] : sc.fac[c.a][0]}–${c.b === 'L' ? base.fac.N[0] : sc.fac[c.b][0]} pact`, d: 'They coordinate their armies against you: musters come faster and larger.' });
   // the chosen side's own flavour
+  sc.startTech = P.startTech || [];
   sc.units = P.units || {}; sc.hillUnit = P.hillUnit || null; sc.techNames = P.techNames || {};
   sc.ruler = P.ruler || 'Ruler';
   sc.title = P.title || `${base.fac[X][2]}`;
   sc.intro = P.intro || `You take command of the ${base.fac[X][2]}.`;
   sc.hist = P.hist || '';
   sc.startBuild = Object.assign({}, base.startBuild);
-  if (startForts >= 4) for (const [id, v] of Object.entries(sc.init)) if (v[0] === 'S') sc.startBuild[id] = Object.assign({ fields: 1 }, sc.startBuild[id]); // an established realm already farms its land
+  for (const [id, v] of Object.entries(sc.init)) if (v[0] === 'S') sc.startBuild[id] = Object.assign({ fields: 1 }, sc.startBuild[id]); // an established realm already farms its land
   sc.grain = 60 + 8 * Math.max(0, startForts - 2);
   const total = Object.keys(base.nodes).length;
   sc.goal = P.goal || { forts: Math.min(total - 3, startForts + 8), keys: [heroCap, base.capitals[Object.keys(base.capitals).find(f => f !== X)] || heroCap], crown: 'Proclaim your supremacy', win: `Paramount power of ${base.region || 'the land'}` };
