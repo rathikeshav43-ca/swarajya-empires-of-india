@@ -3,11 +3,11 @@
 let RESV = false, POP = null, MODE = null, SUB = null, DRAG = false, VB = null, VB0 = null, TECHSEL = null, PEND = [];
 
 /* ---------- view: pan and zoom ---------- */
-function setView() { $('#map').setAttribute('viewBox', `${VB.x} ${VB.y} ${VB.w} ${VB.h}`); }
+function setView() { $('#map').setAttribute('viewBox', `${VB.x} ${VB.y} ${VB.w} ${VB.h}`); updateNear(); }
 function fitView() { const v = SC.view; VB = { x: v[0], y: v[1], w: v[2], h: v[3] }; VB0 = { ...VB }; setView(); }
 function svgPt(cx, cy) { const s = $('#map'), p = s.createSVGPoint(); p.x = cx; p.y = cy; return p.matrixTransform(s.getScreenCTM().inverse()); }
 function clampView() { const mx = VB0.w * .25, my = VB0.h * .25; VB.x = clamp(VB.x, VB0.x - mx, VB0.x + VB0.w - VB.w + mx); VB.y = clamp(VB.y, VB0.y - my, VB0.y + VB0.h - VB.h + my); }
-function zoomAt(f, px, py) { const w = clamp(VB.w * f, VB0.w / 5, VB0.w * 1.2); const k = w / VB.w; VB.x = px - (px - VB.x) * k; VB.y = py - (py - VB.y) * k; VB.w = w; VB.h = VB.h * k; clampView(); setView(); placeCtx(); }
+function zoomAt(f, px, py) { const w = clamp(VB.w * f, VB0.w / 8, VB0.w * 1.2); const k = w / VB.w; VB.x = px - (px - VB.x) * k; VB.y = py - (py - VB.y) * k; VB.w = w; VB.h = VB.h * k; clampView(); setView(); placeCtx(); }
 function zoomCenter(f) { zoomAt(f, VB.x + VB.w / 2, VB.y + VB.h / 2); }
 function initPanZoom() {
   const s = $('#map'), pts = new Map(); let start = null, pinch = null;
@@ -28,7 +28,8 @@ function initPanZoom() {
 /* ---------- static layers ---------- */
 function drawStatic() {
   const m = $('#mapw'); m.style.setProperty('--landc', SC.land); m.style.setProperty('--seac', SC.sea);
-  $('#bgL').innerHTML = `<rect x="${SC.view[0] - 2000}" y="${SC.view[1] - 2000}" width="${SC.view[2] + 4000}" height="${SC.view[3] + 4000}" class="${SC.seaLanes.length ? 'sea' : 'land'}"/><rect x="${SC.view[0]}" y="${SC.view[1]}" width="${SC.view[2]}" height="${SC.view[3]}" class="land"/>${SC.bg}`;
+  const REL = TR.get(SC);
+  $('#bgL').innerHTML = `<rect x="${SC.view[0] - 2000}" y="${SC.view[1] - 2000}" width="${SC.view[2] + 4000}" height="${SC.view[3] + 4000}" class="${SC.seaLanes.length ? 'sea' : 'land'}"/><rect x="${SC.view[0]}" y="${SC.view[1]}" width="${SC.view[2]}" height="${SC.view[3]}" class="land"/>${REL ? REL.base + `<image href="${REL.img}" x="${SC.view[0]}" y="${SC.view[1]}" width="${SC.view[2]}" height="${SC.view[3]}" preserveAspectRatio="none"/>` + REL.overlay + REL.glyph : SC.bg}`;
   $('#roads').innerHTML = ROADS.map(([a, b]) => `<line class="road" x1="${F[a].x}" y1="${F[a].y}" x2="${F[b].x}" y2="${F[b].y}"/>`).join('') + SEAR.map(([a, b]) => `<line class="searoad" x1="${F[a].x}" y1="${F[a].y}" x2="${F[b].x}" y2="${F[b].y}"/>`).join('');
 }
 
@@ -69,7 +70,7 @@ function renderMap() {
   $('#nodes').innerHTML = Object.keys(F).map(id => {
     const f = F[id], n = S.nodes[id], col = FAC[n.o][1], v = VIS[id] || 0;
     const glyph = f.t === 'c' ? '<rect x="-6" y="-6" width="12" height="12" rx="2" fill="#141c18" opacity=".55"/>' : f.t === 's' ? '<path d="M-7 2 q3.5 -4 7 0 t7 0" stroke="#141c18" stroke-width="2.2" fill="none"/>' : f.t === 'p' ? '<path d="M-7 -6 L-2 6 M7 -6 L2 6" stroke="#141c18" stroke-width="2.4"/>' : '<path d="M-7 5 L0 -7 L7 5Z" fill="#141c18" opacity=".6"/>';
-    const walls = n.lv.walls ? `<circle r="${14 + n.lv.walls * 1.5}" fill="none" stroke="${col}" stroke-width="1.5" opacity=".55"/>` : '';
+    const walls = n.lv.walls ? `<circle class="far" r="${14 + n.lv.walls * 1.5}" fill="none" stroke="${col}" stroke-width="1.5" opacity=".55"/>` : '';
     let tok = '';
     const t = tot(n);
     if (t) { const ready = sumU(n.u) > 0, hpAvg = avgHp(n), tired = (n.fat || 0) >= 50; tok = `<g class="tok" transform="translate(17 -17)"><rect x="-16" y="-10" width="32" height="18" rx="5" fill="${ready ? '#f28a2e' : '#7a4a22'}" stroke="${tired ? '#ff5a3a' : '#141c18'}" stroke-width="${tired ? 2.5 : 1.5}"/><text y="4" fill="#1d1208">${t}</text><rect x="-14" y="9" width="28" height="3" rx="1.5" fill="#2a1a10"/><rect x="-14" y="9" width="${28 * hpAvg / 100}" height="3" rx="1.5" fill="${hpAvg > 70 ? '#7cc48a' : hpAvg > 40 ? '#e6bd55' : '#e0603f'}"/></g>`; }
@@ -88,10 +89,11 @@ function renderMap() {
       if (hostileTo(id)) { const fg = armiesAt(id).reduce((x, y) => x + y.u.gun, 0); const pc = Math.round(winP(atkStr(u, src.hp, (src.fat || 0) + (two ? 22 : 12), true, fg, id), enemyDef(id)) * 100); odds = `<g class="tok" transform="translate(0 -33)"><rect x="-21" y="-10" width="42" height="18" rx="9" fill="${pc >= 60 ? '#2f7a45' : pc >= 30 ? '#a2742a' : '#9b3a2a'}" stroke="#0c120e"/><text y="4" fill="#fff">${two ? ' ' : ''}${pc}%</text>${two ? '<text x="-13" y="4" fill="#fff">2</text>' : ''}</g>`; }
       else odds = `<g class="tok" transform="translate(0 -33)"><rect x="-15" y="-10" width="30" height="18" rx="9" fill="${two ? '#3a5a8a' : '#4a6a52'}" stroke="#0c120e"/><text y="4" fill="#fff">${two ? '2' : '→'}</text></g>`;
     }
-    return `<g class="node" data-f="${id}" transform="translate(${f.x} ${f.y})" tabindex="0" role="button" aria-label="${f.n}, ${FAC[n.o][0]}"><rect x="-26" y="-22" width="52" height="56" rx="10" fill="transparent"/>${ring}${S.sel === id || MODE === id ? '<circle class="sel" r="17"/>' : ''}${walls}<circle r="12" fill="${col}" stroke="#0c120e" stroke-width="2"/>${glyph}<text y="28" text-anchor="middle">${f.n}</text>${tok}${ar}${spy}${warn}${odds}</g>`;
+    return `<g class="node" data-f="${id}" transform="translate(${f.x} ${f.y})" tabindex="0" role="button" aria-label="${f.n}, ${FAC[n.o][0]}"><rect x="-26" y="-22" width="52" height="56" rx="10" fill="transparent"/>${ring}${S.sel === id || MODE === id ? '<circle class="sel far" r="17"/>' : ''}${walls}<g class="far"><circle r="12" fill="${col}" stroke="#0c120e" stroke-width="2"/>${glyph}</g><text y="28" text-anchor="middle">${f.n}</text>${tok}${ar}${spy}${warn}${odds}</g>`;
   }).join('');
+  renderForts();
   $$('.node').forEach(el => { const go = e => { if (e) e.stopPropagation(); if (DRAG) return; clickNode(el.dataset.f); }; el.onclick = go; el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); clickNode(el.dataset.f); } }; });
-  $('#legend').innerHTML = Object.entries(FAC).map(([k, v]) => `<span class="${S.dead[k] ? 'dead' : ''}"><i style="background:${v[1]}"></i>${v[0]}</span>`).join('') + '<span>Tag: your troops, bar = health, red edge = tired · ⚠n: enemy arrives in n seasons · ! = unrest · dotted orange = siege</span>';
+  $('#legend').innerHTML = Object.entries(FAC).map(([k, v]) => `<span class="${S.dead[k] ? 'dead' : ''}"><i style="background:${v[1]}"></i>${v[0]}</span>`).join('') + '<span>Zoom in (or tap View) to see each fort up close · Tag: your troops, bar = health, red edge = tired · ⚠n: enemy arrives in n seasons · ! = unrest · dotted orange = siege</span>';
 }
 const avgHp = n => { const all = nodeU(n), t = sumU(all); if (!t) return 100; return Math.round(UN.reduce((a, x) => a + all[x.k] * (n.hp[x.k] ?? 100), 0) / t); };
 
@@ -105,7 +107,7 @@ function intelLine(id) {
 function ctxMenu() {
   const c = $('#ctx'); if (!S.sel || MODE) { c.hidden = true; return; }
   const id = S.sel, f = F[id], n = S.nodes[id];
-  let h = `<div class="ch"><b>${f.n}</b><span style="color:${FAC[n.o][1]}">${FAC[n.o][0]}</span><button class="x" data-c="close" aria-label="Close">×</button></div>`;
+  let h = `<div class="ch"><b>${f.n}</b><span style="color:${FAC[n.o][1]}">${FAC[n.o][0]}</span>${NEAR ? '' : '<button class="btn sm" data-c="look" title="Zoom in to see this fort up close">View</button>'}<button class="x" data-c="close" aria-label="Close">×</button></div>`;
   if (n.o === 'S') {
     const ready = sumU(n.u), tabs = [['orders', 'Orders'], ['rec', 'Recruit'], ['bld', 'Build' + (n.built === S.turn ? ' ✓' : '')], ['gov', 'Govern' + (n.mor < 35 ? ' !' : '')]];
     const sub = SUB || 'orders';
@@ -139,7 +141,7 @@ function ctxMenu() {
   }
   c.innerHTML = h; c.hidden = false; placeCtx();
   const on = (sel, fn) => c.querySelectorAll(sel).forEach(b => b.onclick = e => { e.stopPropagation(); fn(b); });
-  on('[data-c]', b => { const a = b.dataset.c; if (a === 'close') { S.sel = null; SUB = null; } else if (a === 'march') { MODE = id; SUB = null; } else if (a === 'spy') sendAgent(id); else if (a === 'win') { S.gold -= 60; S.envoyN++; const g0 = n.g; n.o = 'S'; n.g = 0; n.mor = 55; addTroops(n, { inf: Math.round(g0 / 2) }); S.anger.L = Math.max(0, S.anger.L - 5); log(`The lord of ${f.n} joins you, bringing ${Math.round(g0 / 2)} men.`, 'g'); checkPowers(); } after(); });
+  on('[data-c]', b => { const a = b.dataset.c; if (a === 'look') { lookAt(id); return; } if (a === 'close') { S.sel = null; SUB = null; } else if (a === 'march') { MODE = id; SUB = null; } else if (a === 'spy') sendAgent(id); else if (a === 'win') { S.gold -= 60; S.envoyN++; const g0 = n.g; n.o = 'S'; n.g = 0; n.mor = 55; addTroops(n, { inf: Math.round(g0 / 2) }); S.anger.L = Math.max(0, S.anger.L - 5); log(`The lord of ${f.n} joins you, bringing ${Math.round(g0 / 2)} men.`, 'g'); checkPowers(); } after(); });
   on('[data-tab]', b => { SUB = b.dataset.tab; after(); });
   on('[data-atk]', b => moveDialog(b.dataset.atk, id, false));
   on('[data-ride]', b => moveDialog(b.dataset.ride, id, true));
@@ -148,7 +150,7 @@ function ctxMenu() {
   on('[data-siege]', b => { layOrLiftSiege(b.dataset.siege, id); after(); });
   on('[data-ms]', b => { runMission(id, b.dataset.ms); after(); });
   on('[data-u]', b => { const U = UN.find(z => z.k === b.dataset.u); if (!canPay(unitCost(U.k))) return; pay(unitCost(U.k)); addTroops(n, { [U.k]: U.per }, null, n.fat); n.rec[U.k] += U.per; log(`${U.per} ${U.s} recruited at ${f.n}.`); after(); });
-  on('[data-b]', b => { const B = BLD.find(z => z.k === b.dataset.b); const bc = buildCost(B.k, n.lv[B.k] || 0); if (!canPay(bc)) return; pay(bc); n.lv[B.k] = (n.lv[B.k] || 0) + 1; n.built = S.turn; log(`${B.n} at ${f.n} raised to level ${n.lv[B.k]}.`); after(); });
+  on('[data-b]', b => { const B = BLD.find(z => z.k === b.dataset.b); const bc = buildCost(B.k, n.lv[B.k] || 0); if (!canPay(bc)) return; pay(bc); n.lv[B.k] = (n.lv[B.k] || 0) + 1; n.built = S.turn; n.lastB = B.k; log(`${B.n} at ${f.n} raised to level ${n.lv[B.k]}.`); after(); });
   on('[data-g]', b => { govern(id, b.dataset.g); after(); });
 }
 function placeCtx() {

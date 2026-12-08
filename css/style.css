@@ -18,6 +18,32 @@ p{margin:0 0 .7em}
 .btn.sm{min-height:38px;padding:4px 10px;font-size:14px}
 .btn.on{border-color:var(--saf);color:var(--saf2)}
 .mute,.inc{color:var(--mute)}.inc{font-size:13px}
+#forts{opacity:0;transition:opacity .35s;pointer-events:none}
+#map.near #forts{opacity:1}
+#map .node .far{transition:opacity .35s}
+#map.near .node .far{opacity:0}
+#map .tok > :not(g){transform:scale(var(--k,1))}
+#map .node > text{font-size:calc(13px * var(--k,1));stroke-width:calc(4px * var(--k,1))}
+#forts .fv-anim{transform-box:fill-box;transform-origin:center}
+#forts .fv-flag{transform-origin:0% 50%;animation:fvflag 1.3s ease-in-out infinite alternate}
+#forts .fv-fire{transform-origin:50% 100%;animation:fvfire .35s ease-in-out infinite alternate}
+#forts .fv-smoke{animation:fvsmoke 3.2s linear infinite}
+#forts .fv-boat{animation:fvboat 2.4s ease-in-out infinite alternate}
+#forts .fv-hoist{animation:fvhoist 1.6s ease-in-out infinite alternate}
+#forts .fv-dust{animation:fvdust 1.6s ease-out infinite}
+#forts .fv-boom{animation:fvboom 1.4s ease-out infinite}
+#forts .fv-graze{animation:fvgraze 3s ease-in-out infinite alternate}
+#forts .fv-wave{animation:fvwave 2.5s linear infinite}
+#map.noanim #forts *{animation:none!important}
+@keyframes fvflag{from{transform:skewY(-9deg)}to{transform:skewY(7deg) scaleX(.86)}}
+@keyframes fvfire{from{transform:scale(.8);opacity:.75}to{transform:scale(1.15);opacity:1}}
+@keyframes fvsmoke{0%{transform:translate(0,0) scale(.6);opacity:.75}100%{transform:translate(4px,-16px) scale(1.8);opacity:0}}
+@keyframes fvboat{from{transform:translateY(0) rotate(-3deg)}to{transform:translateY(.8px) rotate(3deg)}}
+@keyframes fvhoist{from{transform:translateY(0)}to{transform:translateY(-4px)}}
+@keyframes fvdust{0%{transform:scale(.4);opacity:.7}100%{transform:scale(1.8);opacity:0}}
+@keyframes fvboom{0%{transform:scale(.3);opacity:1}40%{transform:scale(1.4);opacity:.6}100%{transform:scale(2);opacity:0}}
+@keyframes fvgraze{from{transform:translateX(0)}to{transform:translateX(2px)}}
+@keyframes fvwave{to{stroke-dashoffset:-14}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* ---------- home ---------- */

@@ -23,10 +23,17 @@ function nodeRes(id) {
   return out;
 }
 const special = id => Object.keys((SC.res && SC.res[id]) || {});
+/* producer buildings: anyone can build them, the right region makes them much better */
+const PRODB = { quarry: ['stone', 2, 2], mine: ['iron', 1, 2], studfarm: ['horses', 1.5, 2], nitre: ['saltpetre', 1, 2] };
+function bldYield(id, r) {
+  const n = S.nodes[id]; let v = 0;
+  for (const [k, [res, base, bonus]] of Object.entries(PRODB)) if (res === r) v += (n.lv[k] || 0) * (base + (special(id).includes(r) ? bonus : 0));
+  return v;
+}
 /* what one of your forts yields per season, before the kingdom totals */
 function fortYield(id) {
   const n = S.nodes[id], f = morF(n.mor), raw = nodeRes(id), out = {};
-  for (const r of GOODS) { let v = raw[r] || 0; if (v && special(id).includes(r)) v += (n.lv.workshop || 0); out[r] = v * f * techF(r); }
+  for (const r of GOODS) out[r] = ((raw[r] || 0) + bldYield(id, r)) * f * techF(r);
   return out;
 }
 function resIncome() { const t = {}; GOODS.forEach(r => t[r] = 0); for (const k of mine()) { if (S.nodes[k].remit === S.turn) continue; const y = fortYield(k); GOODS.forEach(r => t[r] += y[r]); } return t; }
@@ -44,7 +51,10 @@ const BCOST = {
   barracks: [{ hon: 45, wood: 10, stone: 5 }, { hon: 90, wood: 15, stone: 15 }],
   watch: [{ hon: 35, wood: 10 }],
   dock: [{ hon: 60, wood: 25 }, { hon: 100, wood: 40 }],
-  workshop: [{ hon: 40, wood: 8, stone: 8 }, { hon: 80, wood: 12, stone: 12, iron: 4 }]
+  studfarm: [{ hon: 45, wood: 12, grain: 20 }, { hon: 80, wood: 18, grain: 40 }],
+  quarry: [{ hon: 30, wood: 8 }, { hon: 60, wood: 14 }],
+  mine: [{ hon: 50, wood: 12, stone: 6 }, { hon: 90, wood: 18, stone: 12 }],
+  nitre: [{ hon: 55, wood: 10, stone: 6 }, { hon: 95, wood: 16, stone: 12 }]
 };
 function unitCost(k) { const c = { ...UCOST[k] }; if (k === 'ele' && has('mahouts')) c.hon = 56; return c; }
 function buildCost(k, L) { const c = { ...(BCOST[k] || [])[L] }; if (k === 'walls' && has('engineers')) { c.hon = Math.round(c.hon * .7); c.stone = Math.round(c.stone * .7); } return c; }
@@ -100,5 +110,5 @@ function marketSeason() {
 function initEconomy() {
   S.res = S.res || { wood: 30, stone: 30, iron: 5, horses: 10, saltpetre: 0 };
   S.press = S.press || {}; S.orders = S.orders || []; S.mref = S.mref || marketRef();
-  for (const n of Object.values(S.nodes)) if (n.lv.workshop === undefined) n.lv.workshop = 0;
+  for (const n of Object.values(S.nodes)) { for (const k of ['studfarm', 'quarry', 'mine', 'nitre']) if (n.lv[k] === undefined) n.lv[k] = 0; if (n.lv.workshop) { n.lv.mine = Math.max(n.lv.mine, n.lv.workshop); } delete n.lv.workshop; }
 }

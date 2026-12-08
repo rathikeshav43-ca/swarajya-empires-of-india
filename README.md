@@ -116,3 +116,8 @@ Create `js/scenarios/<id>.js` and add a `<script>` tag for it in `index.html` (b
 Event text can use `{A}`, `{M}`, `{D}`, `{E}`, `{L}` and `{ruler}`, which are replaced by each map's names.
 
 Ideas for next maps: the Delhi Sultanate, Vijayanagara, the Ahoms, Ranjit Singh's Punjab.
+
+## Map, forts and economy (v3.6)
+- **Shaded relief map:** mountain ranges rise along each scenario's ridges, rivers cut green valleys, and forests grow around timber forts. The relief is generated once per map in the browser.
+- **Close-up fort views:** zoom in (or tap **View** on a fort) and each fort is drawn from its real state: walls and towers by level, keep or palace, market, barracks, watchtower, fields, stud farm, quarry, mine, saltpetre works, dockyard, garrison at the gate, siege camps, unrest smoke and scaffolding on whatever was built this season. Zoom out and the plain markers return.
+- **Resources and market:** wood, stone, iron, horses and saltpetre beside hon and grain. Producer buildings (stud farm, quarry, iron mine, saltpetre works) can be built anywhere and work 2 to 3 times better in the right region. Morale and techs scale output. The Market trades with powers you are not at war with; prices follow supply and demand, with standing limit orders.

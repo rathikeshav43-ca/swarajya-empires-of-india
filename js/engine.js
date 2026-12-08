@@ -97,7 +97,7 @@ function newState(id, cfg) {
     spies: {}, agents: [], ref: { done: [], cur: null, left: 0 }, coal: {}, treaty: {}, plans: {}, dead: {}, sieges: {}, crowned: false, peak: 0, allies: {}, gc: false, battleQ: [] };
   for (const f of POWKEYS) { S.anger[f] = SC.anger[f] ?? 30; S.cd[f] = 0; S.treaty[f] = 0; }
   for (const [nid, [o, g, w]] of Object.entries(SC.init))
-    S.nodes[nid] = { o, g, cap: Math.round(g * 1.3), u: Z(), t: Z(), hp: H(), rec: Z(), lv: { walls: w, fields: 0, market: 0, barracks: 0, dock: 0, watch: 0, workshop: 0 }, built: 0, mor: 70, fat: 0, gov: 0 };
+    S.nodes[nid] = { o, g, cap: Math.round(g * 1.3), u: Z(), t: Z(), hp: H(), rec: Z(), lv: { walls: w, fields: 0, market: 0, barracks: 0, dock: 0, watch: 0, studfarm: 0, quarry: 0, mine: 0, nitre: 0 }, built: 0, mor: 70, fat: 0, gov: 0 };
   for (const [nid, u] of Object.entries(SC.start)) Object.assign(S.nodes[nid].u, u);
   for (const [nid, b] of Object.entries(SC.startBuild || {})) Object.assign(S.nodes[nid].lv, b);
   S.agents.push(newAgent()); initEconomy();
@@ -138,7 +138,7 @@ function income() {
   for (const k of mine()) {
     const n = S.nodes[k]; if (n.remit === S.turn) continue;
     let g = (F[k].t === 'c' ? 10 : 6) + n.lv.market * (has('guilds') ? 8 : 5);
-    const mf = morF(n.mor); unrest += Math.round(g * (1 - mf)); g = g * mf;
+    const mf = morF(n.mor); unrest += Math.max(0, Math.round(g * (1 - mf))); g = g * mf;
     base += g; gb += 3 * mf; fld += n.lv.fields * (has('survey') ? 6 : 4) * mf;
   }
   const taxM = [.7, 1, 1.35][S.tax], refM = (has('direct') ? 1.15 : 1) * (has('mint') ? 1.1 : 1);
@@ -204,7 +204,10 @@ const BLD = [
   { k: 'barracks', n: 'Barracks', d: 'Unlocks archers and cavalry; more recruits a season', max: 2, cost: [45, 90] },
   { k: 'watch', n: 'Watchtower', d: 'See two roads out instead of one', max: 1, cost: [35] },
   { k: 'dock', n: 'Dockyard', d: '+3 warships: guard the coast and carry troops by sea', max: 2, cost: [60, 100], coast: 1 },
-  { k: 'workshop', n: 'Workshop', d: '+1 per level to each special resource this fort produces (iron, horses, saltpetre, extra timber or stone)', max: 2, cost: [40, 80] }
+  { k: 'studfarm', n: 'Stud farm', d: '+1.5 horses a season per level; +2 more per level in horse country', max: 2, cost: [45, 80] },
+  { k: 'quarry', n: 'Quarry', d: '+2 stone a season per level; +2 more per level in stone country', max: 2, cost: [30, 60] },
+  { k: 'mine', n: 'Iron mine', d: '+1 iron a season per level; +2 more per level where there is good ore', max: 2, cost: [50, 90] },
+  { k: 'nitre', n: 'Saltpetre works', d: '+1 saltpetre a season per level; +2 more per level on saltpetre soils', max: 2, cost: [55, 95] }
 ];
 const bCost = (B, L) => Math.round((B.cost[L] || 0) * (B.k === 'walls' && has('engineers') ? .7 : 1));
 
