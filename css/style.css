@@ -307,3 +307,4 @@ table.bk{width:100%;border-collapse:collapse;font-size:13px}
 @media(max-width:1100px){#game.mp .mpbar{top:auto;bottom:72px;left:10px;transform:none;max-width:calc(100vw - 180px)}#game.mp .mpmsgs{top:auto;bottom:122px;left:10px;transform:none}}
 @media(max-width:700px){#game.mp .mpbar{top:96px;bottom:auto;left:6px;right:56px;max-width:none}#game.mp .mpmsgs{top:142px;bottom:auto;left:6px}}
 .dr.taken{opacity:.55}
+.vol{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);padding:2px 4px}.vol input{flex:1;accent-color:var(--saf2)}

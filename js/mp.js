@@ -98,6 +98,7 @@ const MP = (() => {
     const before = clone(S); let sent = false, cBefore = null, v00 = ver;
     try {
       const v0 = ver, last = lastInRound();
+      if (typeof SND !== 'undefined') SND.play('gong');
       const k = endTurn({ player: true, ai: true, world: last }); const q = (S.battleQ || []).splice(0); render(); toast(k);
       cBefore = JSON.stringify(C); absorb(S, me); await commit(v0, advance({ [`seats.${me}.miss`]: 0 })); viewVer = v0 + 1; sent = true;
       if (q.length) { S.battleQ = q; await playQueuedBattles(); }

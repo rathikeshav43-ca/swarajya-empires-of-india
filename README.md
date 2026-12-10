@@ -193,8 +193,14 @@ Ideas for next maps: the Delhi Sultanate, Vijayanagara, the Ahoms, Ranjit Singh'
 - Weaker bots (passive, aggressive) lose about as often as on the original maps. Single maps vary from run to run, as they do on the originals.
 - `tools/tune.py` runs quick trials with trial adjustments for one map.
 
-## v7.0: painted look (in progress)
+## v7.0: painted look
 - The map is painted in the manner of a Mughal or Rajput miniature: sage, ochre and sienna land with watercolour washes, ink stippling and paper grain; craggy tiered rocks; trees; lapis seas with ripples; inked rivers and coasts; soft washes of each realm's colour; and an ornamental maroon-and-gold border with corner rosettes and a title cartouche.
 - Forts close up are Indian forts: red sandstone (cities), basalt and laterite (hill forts on painted scarps), weathered laterite (sea forts); round bastions with rounded battlements, domed pavilions on high walls, pointed-arch gates, a palace with an onion dome and minarets in cities. Zoomed out, forts are gold-rimmed enamel medallions.
 - The map's rocks, trees and waves are drawn as one vector picture, so panning stays smooth on phones.
+- Armies on the map fly war banners in their realm's colour with crossed spears and a gold-edged count. Battle scenes are painted as miniature battlefields: a gold sky, hills and trees, an Indian fort, banners over each host, soldiers in turbans with round shields.
+
+## v7.1: music and sound
+- Music and effects are synthesised live with Web Audio (`js/audio.js`), nothing downloaded: a tanpura drone, tabla and dhol rhythms, and shehnai-like phrases from a raga in a reverberant hall. The mood follows the game: solemn on menus (raga Bhairav), calm in peace (Yaman), faster drums when enemies march on you (Marwa), war drums and horns in battle.
+- Effects: taps, opening a fort, coins, building, recruiting (horn), marching drums, spy, sword clashes, arrows, cannon, alarm, the season gong, victory and defeat.
+- Menu → Sound on/off, music and effects volume (kept in this browser). Audio starts on the first tap, as browsers require.
 
