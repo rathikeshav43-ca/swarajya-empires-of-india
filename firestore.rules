@@ -48,7 +48,9 @@ service cloud.firestore {
         && (request.resource.data.open == false || isAdult());
       // members play the game; others may only add themselves to a lobby (adults only for open rooms)
       allow update: if signedIn() && (
-        request.auth.uid in resource.data.members
+        (request.auth.uid in resource.data.members
+          // the game itself is stored in the room as text (s), kept well under Firestore's 1 MB document limit
+          && (!('s' in request.resource.data) || (request.resource.data.s is string && request.resource.data.s.size() < 900000)))
         || (resource.data.status == 'lobby'
             && request.resource.data.members.hasAll(resource.data.members)
             && request.resource.data.members.size() == resource.data.members.size() + 1

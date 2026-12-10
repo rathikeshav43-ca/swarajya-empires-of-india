@@ -38,6 +38,7 @@ function enterGame() {
   drawStatic(); fitView(); if (matchMedia('(max-width:700px)').matches) { const m = mine(); if (m.length) { const xs = m.map(k => F[k].x), ys = m.map(k => F[k].y); zoomAt(1 / 1.8, xs.reduce((a, b) => a + b) / xs.length, ys.reduce((a, b) => a + b) / ys.length); centreOn(m[0]); } } planMoves(); render(); save();
 }
 function goHome() {
+  if (typeof Account !== 'undefined' && Account.flushSave) Account.flushSave();
   if (typeof MP !== 'undefined' && MP.active()) MP.detach(); if (TUT) tutEnd(false); closeM(); POP = null; $('#game').hidden = true; $('#home').hidden = false; document.title = 'Shasan: Rise of Empires'; home(); scrollTo(0, 0); }
 function nextSeason() {
   if (S && S.mp) { MP.endTurn(); return; }

@@ -85,12 +85,25 @@ export default {
   },
   async updateRoom(id, patch) { const p = {}; for (const [k, v] of Object.entries(patch)) p[k] = v === undefined ? F.deleteField() : v; p.updatedAt = F.serverTimestamp(); await F.updateDoc(F.doc(db, 'rooms', id), p); },
   async commitTurn(id, ver, state, patch) {
-    const ref = F.doc(db, 'rooms', id), sref = F.doc(db, 'rooms', id, 'state', 'main');
-    await F.runTransaction(db, async t => { const x = await t.get(ref); if (!x.exists() || x.data().ver !== ver) throw new Error('stale'); t.set(sref, { s: state, ver: ver + 1 }); t.update(ref, { ...patch, ver: ver + 1, updatedAt: F.serverTimestamp() }); });
+    const ref = F.doc(db, 'rooms', id);
+    // the game travels inside the room document: one write per turn, and each player's device reads it once
+    await F.runTransaction(db, async t => { const x = await t.get(ref); if (!x.exists() || x.data().ver !== ver) throw new Error('stale'); t.update(ref, { ...patch, s: state, ver: ver + 1, updatedAt: F.serverTimestamp() }); });
   },
-  async getState(id) { const x = await F.getDoc(F.doc(db, 'rooms', id, 'state', 'main')); return x.exists() ? x.data() : null; },
+  async getState(id) { const x = await F.getDoc(F.doc(db, 'rooms', id)); const d = x.exists() ? x.data() : null; return d && d.s ? { s: d.s, ver: d.ver } : null; },
   async sendMsg(id, m, seat) { await F.addDoc(F.collection(db, 'rooms', id, 'msgs'), { uid: auth.currentUser.uid, seat, m, at: F.serverTimestamp() }); },
-  watchRoom(id, fn) { return F.onSnapshot(F.doc(db, 'rooms', id), x => fn(x.exists() ? { id, ...x.data() } : null), e => console.warn(e)); },
-  watchState(id, fn) { return F.onSnapshot(F.doc(db, 'rooms', id, 'state', 'main'), x => fn(x.exists() ? x.data() : null), e => console.warn(e)); },
+  /* one listener per room serves both the room and the game inside it (a second listener would double the reads) */
+  _roomSub(id) {
+    const subs = this._subs = this._subs || {};
+    if (!subs[id]) { const h = subs[id] = { room: new Set(), state: new Set(), lastVer: -1 };
+      h.off = F.onSnapshot(F.doc(db, 'rooms', id), x => {
+        const d = x.exists() ? x.data() : null, { s, ...rest } = d || {};
+        h.room.forEach(f => f(d ? { id, ...rest } : null));
+        if (d && s && d.ver !== h.lastVer) { h.lastVer = d.ver; h.state.forEach(f => f({ s, ver: d.ver })); }
+      }, e => console.warn(e)); }
+    return subs[id];
+  },
+  _watch(id, kind, fn) { const h = this._roomSub(id); h[kind].add(fn); return () => { h[kind].delete(fn); if (!h.room.size && !h.state.size) { h.off(); delete this._subs[id]; } }; },
+  watchRoom(id, fn) { return this._watch(id, 'room', fn); },
+  watchState(id, fn) { return this._watch(id, 'state', fn); },
   watchMsgs(id, fn) { return F.onSnapshot(F.query(F.collection(db, 'rooms', id, 'msgs'), F.orderBy('at', 'desc'), F.limit(8)), qs => { const l = []; qs.forEach(d => l.unshift({ ...d.data(), at: tsMs(d.data().at) })); fn(l); }, e => console.warn(e)); }
 };

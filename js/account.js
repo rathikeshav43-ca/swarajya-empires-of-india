@@ -141,8 +141,14 @@ const Account = {
   /* ---------- cloud saves ---------- */
   queueSave() {
     if (!this.cloud() || !this.user || !this.profile || !S) return;
-    clearTimeout(this.saveT); const sc = S.sc, snap = JSON.stringify(S), turn = S.turn;
-    this.saveT = setTimeout(() => { this.be.putSave(sc, snap, turn).catch(e => console.warn('cloud save failed', e)); }, 2500);
+    const sc = S.sc, turn = S.turn; this.pend = { sc, snap: JSON.stringify(S), turn };
+    if (this.cloudTurn && this.cloudTurn[sc] === turn && !S.over) return; // this season is already in the cloud; the rest goes up when the season ends or the page closes
+    clearTimeout(this.saveT); this.saveT = setTimeout(() => this.flushSave(), 2500);
+  },
+  flushSave() {
+    clearTimeout(this.saveT); const p = this.pend; if (!p || !this.cloud() || !this.user) return; this.pend = null;
+    (this.cloudTurn = this.cloudTurn || {})[p.sc] = p.turn;
+    this.be.putSave(p.sc, p.snap, p.turn).catch(e => { console.warn('cloud save failed', e); if (this.cloudTurn) delete this.cloudTurn[p.sc]; });
   },
   async syncSaves() {
     if (!this.user || !this.profile) return;
@@ -166,3 +172,6 @@ const Account = {
   maybeAd(turn) { if (!this.freeUser() || !CFG.ads.client || !window.adBreak) return Promise.resolve(); if (turn % CFG.ads.everySeasons) return Promise.resolve(); return new Promise(res => { try { adBreak({ type: 'next', name: 'season-' + turn, afterAd: res, adBreakDone: res }); } catch (e) { res(); } setTimeout(res, 15000); }); }
 };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/* send any unsaved single-player progress when the page is hidden or closed */
+addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') Account.flushSave(); });
+addEventListener('pagehide', () => Account.flushSave());

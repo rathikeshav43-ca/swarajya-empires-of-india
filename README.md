@@ -159,3 +159,14 @@ Ideas for next maps: the Delhi Sultanate, Vijayanagara, the Ahoms, Ranjit Singh'
 - Online: battle scenes from your season now play for you, as in single player, and are no longer stored in the shared game. A bot turn played on your device leaves no pop-ups or battle scenes behind. A player knocked out is told once and can keep watching. No ad breaks in live online games (turn clock); turn-based online games keep them for free players.
 - `tools/sim_modes.py` checks each game type's own rules and pop-ups (storyline goals, open world, online), and that moving between single-player and online games leaves nothing behind.
 
+## v6.4: fewer database operations, online fixes
+- Firestore use cut by about 80% (measured with `tools/meter_online.py`, 3 players, 20 s a turn): from about 56 reads and 18 writes a minute to about 13 and 3. A full 16-season, 3-player game now costs about 210 reads and 50 writes.
+  - No more presence pings every 15 seconds; the turn clock hands a missed turn to a bot.
+  - The game is stored inside the room document: one write per turn, one read per player.
+  - One device plays bot turns and timeouts (the first human in turn order); others step in after 20 s only if that device is gone.
+  - Single-player cloud saves go up once a season and when the page is closed, not after every order.
+- Fixed (online): another player's fort offered you "March / attack" from it, and their soldiers counted toward your upkeep, sight and score.
+- Your troop badges are in your own realm's colour; other players' troops, where your scouts see them, are in theirs.
+- Fixed (online): a turn arriving while your device was sending could leave your screen out of date; a failed send could count income twice on retry; during a bot's send your screen showed the bot's realm.
+- `tools/sim_sync.py` checks those sync cases.
+

@@ -15,7 +15,7 @@ const MP = (() => {
   const LIVE_SEC = [60, 90, 120, 180], ASYNC_H = [12, 24, 48];
   const clone = o => JSON.parse(JSON.stringify(o));
   const be = () => Account.be, uid = () => Account.user && Account.user.uid;
-  let room = null, rid = null, me = null, C = null, ver = -1, unsub = [], iv = null, hb = null, msgs = [], busy = false, inGame = false, lastMsgSeen = 0;
+  let room = null, rid = null, me = null, C = null, ver = -1, unsub = [], iv = null, hb = null, msgs = [], busy = false, inGame = false, lastMsgSeen = 0, viewVer = -1;
 
   /* ---------- letters: the involution that turns the world to face one player ---------- */
   const sw = (c, X) => c === X ? 'S' : c === 'S' ? X : c;
@@ -92,14 +92,22 @@ const MP = (() => {
   /* your turn ends */
   async function endMyTurn() {
     if (!myTurn() || busy) return; busy = true;
+    const before = clone(S); let sent = false, cBefore = null, v00 = ver;
     try {
       const v0 = ver, last = lastInRound();
       const k = endTurn({ player: true, ai: true, world: last }); const q = (S.battleQ || []).splice(0); render(); toast(k);
-      absorb(S, me); await commit(v0, advance({ [`seats.${me}.miss`]: 0 }));
+      cBefore = JSON.stringify(C); absorb(S, me); await commit(v0, advance({ [`seats.${me}.miss`]: 0 })); viewVer = v0 + 1; sent = true;
       if (q.length) { S.battleQ = q; await playQueuedBattles(); }
       if (room && room.pace !== 'live') await Account.maybeAd(C.turn); // a live game has a turn clock, so no ad breaks there
-    } catch (e) { console.warn(e); toastMsg('Could not send your turn. Check your connection; it will be retried.'); }
-    finally { busy = false; }
+    } catch (e) {
+      console.warn(e);
+      if (!sent) { // the season was not sent: put your realm back as it was, so trying again cannot count income twice
+        if (cBefore && ver === v00) C = JSON.parse(cBefore); // the shared game on this device goes back too, unless a newer one already arrived
+        S = before; viewVer = /stale/.test(String(e && (e.message || e))) ? -1 : viewVer; render();
+        toastMsg(/stale/.test(String(e && (e.message || e))) ? 'The game moved on before your turn was sent (your time ran out). Showing the latest position.' : 'Could not send your turn. Check your connection and press End season again.');
+      }
+    }
+    finally { busy = false; catchUp(); }
   }
   /* a bot plays seat X: the player left, or ran out of time */
   async function botTurn(X, timedOut) {
@@ -107,34 +115,37 @@ const MP = (() => {
     try {
       S = view(X); VIS = visMap(); window.BOTS.smart();
       endTurn({ player: true, ai: true, world: lastInRound() }); S.battleQ = []; absorb(S, X);
+      S = view(me || room.order.find(y => y !== X) || X); VIS = visMap(); viewVer = -1; // your own screen is back before waiting on the network
       const patch = {};
       if (timedOut) { const miss = (room.seats[X].miss || 0) + 1; patch[`seats.${X}.miss`] = miss; if (room.pace === 'live' && miss >= 2) patch[`seats.${X}.bot`] = true; }
       await commit(v0, advance(patch));
     } catch (e) { if (!/stale/.test(String(e))) console.warn(e); }
-    finally { PEND = pend; busy = false; if (me && C) { S = view(me); VIS = visMap(); if (inGame) render(); } }
+    finally { PEND = pend; busy = false; viewVer = -1; if (C && room && inGame) applyView(); }
   }
-  /* any open client may drive bots and timeouts; the version check keeps two from both doing it */
+  /* bot turns and timeouts are played by one device: the first human in turn order other than the seat itself.
+     Others step in only if that device seems gone, so the server is not asked to do the same turn several times. */
+  const turnLen = () => room.pace === 'live' ? room.turnSec * 1000 : room.turnHours * 3600e3;
   async function tick() {
     if (!room || room.status !== 'playing' || !C || busy) return;
     drawBar();
     const X = room.turnOf, s = room.seats[X]; if (!s) return;
     const now = Date.now(), mine = s.uid === uid() && !s.bot;
     if (mine) { if (now > room.deadline) endMyTurn(); return; }
-    const away = room.pace === 'live' && s.uid && now - (s.lastSeen || 0) > 60000;
-    if (s.bot || away || now > room.deadline + 5000) { await new Promise(r => setTimeout(r, 300 + Math.random() * 900)); if (room.turnOf === X && room.ver === ver && !busy) botTurn(X, !s.bot); }
+    const driver = room.order.find(Y => { const t = room.seats[Y]; return Y !== X && t && t.uid && !t.bot && !t.out && !t.left; });
+    const grace = me && me === driver ? 0 : 20000, start = room.deadline - turnLen();
+    if ((s.bot && now > start + 800 + grace) || (!s.bot && now > room.deadline + 5000 + grace)) { if (room.turnOf === X && room.ver === ver && !busy) botTurn(X, !s.bot); }
   }
   const myTurn = () => !!(room && room.status === 'playing' && me && room.turnOf === me && room.seats[me] && !room.seats[me].bot && ver === room.ver);
 
   /* ---------- connecting to a room ---------- */
   function stop() { unsub.forEach(f => f && f()); unsub = []; clearInterval(iv); clearInterval(hb); iv = hb = null; }
   async function open(id) {
-    stop(); rid = id; room = null; C = null; ver = -1; inGame = false; msgs = [];
+    stop(); rid = id; room = null; C = null; ver = -1; viewVer = -1; inGame = false; msgs = [];
     remember(id);
     unsub.push(be().watchRoom(id, r => onRoom(r)));
     unsub.push(be().watchState(id, s => onState(s)));
     unsub.push(be().watchMsgs(id, l => onMsgs(l)));
     iv = setInterval(tick, 1500);
-    hb = setInterval(() => { if (room && me && room.pace === 'live' && room.status !== 'over') be().updateRoom(rid, { [`seats.${me}.lastSeen`]: Date.now() }).catch(() => { }); }, 15000);
   }
   function onRoom(r) {
     if (!r) { stop(); toastMsg('This room no longer exists.'); leaveView(); return; }
@@ -150,14 +161,21 @@ const MP = (() => {
   function onState(s) {
     if (!s || !room) return;
     C = JSON.parse(s.s); ver = s.ver;
-    if (busy) return;
+    if (busy) return; // applied as soon as this device finishes sending (see catchUp)
+    applyView();
+  }
+  /* show the latest shared game; a repeat of the version already on screen keeps your unsent orders */
+  function applyView() {
+    if (!C || !room) return;
+    if (ver === viewVer && inGame) { drawBar(); return; }
     if (!me) { toastMsg('You are watching: your seat is held by a bot.'); }
-    S = view(me || room.order[0]);
+    S = view(me || room.order[0]); viewVer = ver;
     if (!inGame) { inGame = true; closeM(); enterGame(); MP.ui(true); } else render();
     drawBar();
     if (room.status === 'over') showOver();
     else if (myTurn()) notify();
   }
+  function catchUp() { if (C && room && inGame && ver !== viewVer) applyView(); }
   function onMsgs(l) { msgs = l || []; drawMsgs(); }
   function remember(id) { try { const k = 'mp-rooms-' + uid(), l = JSON.parse(localStorage.getItem(k) || '[]').filter(x => x !== id); l.unshift(id); localStorage.setItem(k, JSON.stringify(l.slice(0, 8))); } catch (e) { } }
   function myRooms() { try { return JSON.parse(localStorage.getItem('mp-rooms-' + uid()) || '[]'); } catch (e) { return []; } }
@@ -235,7 +253,7 @@ const MP = (() => {
     absorb(S, me); await commit(ver, { status: 'over', winner: me, reason: 'goal' });
   }
   async function say(i) { if (!room || !me) return; const now = Date.now(); if (now - lastMsgSeen < 3000) return; lastMsgSeen = now; await be().sendMsg(rid, i, me).catch(() => { }); }
-  function leaveView() { room = null; rid = null; C = null; inGame = false; MPH = new Set(); MP.ui(false); if (S && S.mp) S = null; if (!$('#game').hidden) goHome(); }
+  function leaveView() { room = null; rid = null; C = null; viewVer = -1; inGame = false; MPH = new Set(); MP.ui(false); if (S && S.mp) S = null; if (!$('#game').hidden) goHome(); }
 
   /* ---------- screens ---------- */
   const fac = (X, map) => (SCEN[map || (room && room.map)].fac[X] || ['?', '#999'])[0];
@@ -330,10 +348,10 @@ const MP = (() => {
   }, true);
 
   return {
-    PRESETS, menu, join, random, leave, claim, endTurn: endMyTurn, detach() { stop(); room = null; rid = null; C = null; inGame = false; MPH = new Set(); MP.ui(false); if (S && S.mp) S = null; }, active: () => !!(room && inGame), myTurn,
+    PRESETS, menu, join, random, leave, claim, endTurn: endMyTurn, detach() { stop(); room = null; rid = null; C = null; viewVer = -1; inGame = false; MPH = new Set(); MP.ui(false); if (S && S.mp) S = null; }, active: () => !!(room && inGame), myTurn,
     ui(on) { const g = $('#game'); g.classList.toggle('mp', !!on); if (!on) { g.classList.remove('mpwait'); $('#endBtn').textContent = 'End season'; } },
     roomCode: () => room && room.code, _pickSide: pickSide,
-    _create: create, _start: start, _addBot: addBot, _say: say,
-    _debug: () => ({ room, me, ver, C, busy, inGame })
+    _create: create, _start: start, _addBot: addBot, _say: say, _buildWorld: buildWorld,
+    _debug: () => ({ room, me, ver, C, busy, inGame, viewVer })
   };
 })();

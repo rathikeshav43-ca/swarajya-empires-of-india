@@ -65,6 +65,18 @@ with sync_playwright() as p:
     B = page('bob'); B.evaluate(f"MP.join('{code}','M')"); B.wait_for_timeout(1200)
     A.evaluate("MP._start(false)"); A.wait_for_timeout(2000)
     check(A.evaluate("!!S.mp") and A.evaluate("MP.myTurn()"), 'Alice is in the online game and it is her turn')
+    B.wait_for_timeout(1500)
+    r = B.evaluate("""(()=>{ const alice = Object.keys(S.nodes).filter(k => MPH.has(S.nodes[k].o) && tot(S.nodes[k]) > 0);
+      const mineT = mine().find(k => tot(S.nodes[k]) > 0); const myTag = document.querySelector(`.node[data-f="${mineT}"] .tok rect`);
+      const k = alice[0]; clickNode(k); const ctx = document.getElementById('ctx').innerText, march = !!document.querySelector('#ctx [data-c="march"]');
+      const tn = troopNodes().filter(x => MPH.has(S.nodes[x].o));
+      const seen = alice.filter(x => (VIS[x]||0) === 2), tags = seen.map(x => (document.querySelector(`.node[data-f="${x}"] .tok rect`)||{getAttribute:()=>null}).getAttribute('fill'));
+      return { aliceForts: alice.length, myColour: FAC.S[1], myTag: myTag && myTag.getAttribute('fill'), ctxGuests: /guests/i.test(ctx), march, stray: tn.length, aliceColour: FAC[S.nodes[k].o][1], tags }; })()""")
+    check(r['aliceForts'] > 0 and not r['ctxGuests'] and not r['march'], f'tapping Alice’s fort shows Bob no march or attack-from option there ({r["aliceForts"]} forts with troops)')
+    check(r['stray'] == 0, 'Alice’s soldiers are not counted as Bob’s (upkeep, sight, score)')
+    check(r['myTag'] == r['myColour'] != '#f28a2e', f'Bob’s troops are shown in his own colour ({r["myTag"]})')
+    check(all(t == r['aliceColour'] for t in r['tags']), f'Alice’s troops, where Bob can see them, are in her colour ({r["tags"]})')
+    B.evaluate("S.sel = null; render()")
     items = menu_items()
     check('restart' not in items and 'tut' not in items and 'mpleave' in items, f'online menu: leave, no restart or tutorial ({items})')
     A.evaluate("for (const n of Object.values(S.nodes)) if (n.o !== 'S') n.o = 'S'; after()"); A.wait_for_timeout(300)

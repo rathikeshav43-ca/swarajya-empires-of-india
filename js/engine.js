@@ -148,7 +148,8 @@ const armyBase = (f, dflt) => S.cfg.start === 'fair' ? [12 + 10.4 * Math.sqrt(ow
 
 function log(m, c) { S.log.unshift([m, c || '']); S.logN++; if (S.log.length > 60) S.log.pop(); }
 const mine = () => Object.keys(S.nodes).filter(k => S.nodes[k].o === 'S');
-const troopNodes = () => Object.keys(S.nodes).filter(k => S.nodes[k].o === 'S' || tot(S.nodes[k]) > 0);
+const guestAt = n => n.o !== 'S' && !MPH.has(n.o) && tot(n) > 0; // your troops inside a fort you don't hold (allied access)
+const troopNodes = () => Object.keys(S.nodes).filter(k => S.nodes[k].o === 'S' || guestAt(S.nodes[k]));
 const season = () => SEASONS[(S.turn - 1) % 4];
 const year = () => SC.year + Math.floor((S.turn - 1) / 4);
 const whenOf = t => `${SEASONS[(t - 1) % 4]} ${SC.year + Math.floor((t - 1) / 4)}`;
@@ -204,7 +205,7 @@ function visMap() { const v = {}; for (const k of troopNodes()) { const r = S.no
 const passable = id => { const n = S.nodes[id]; return n.o === 'S' || S.treaty[AK[n.o]] === 2; };
 /* one road for everyone; a second road for cavalry through friendly forts */
 function targets(from) {
-  const n = S.nodes[from]; if (!n || sumU(n.u) === 0) return { one: [], two: [] };
+  const n = S.nodes[from]; if (!n || sumU(n.u) === 0 || (n.o !== 'S' && !guestAt(n))) return { one: [], two: [] };
   const one = ADJ[from].slice(), two = [];
   if (n.u.cav > 0) for (const x of LADJ[from]) if (passable(x)) for (const y of LADJ[x]) if (y !== from && !one.includes(y) && !two.includes(y)) two.push(y);
   return { one, two };
@@ -467,7 +468,7 @@ function endTurnRest(o, mark, inc) {
   balanceOfPower();
   for (const ag of [...S.agents]) { if (!ag.at) continue; const n = S.nodes[ag.at]; if (ag.until <= S.turn + 1 || n.o === 'S') { log(`${ag.name} returns from ${F[ag.at].n}.`); recallAgent(ag); continue; } if (n.o !== 'N' && n.lv.walls >= 2 && Math.random() < (has('spyschool') ? .04 : .08)) agentCaught(ag, 'by a suspicious guard'); }
   for (const f of POWKEYS) { if (S.treaty[f] && S.anger[f] >= 50) breakTreaty(f, false); }
-  Object.keys(S.nodes).forEach(k => { const n = S.nodes[k]; if (n.o !== 'S' && tot(n) > 0 && S.treaty[AK[n.o]]) anger(AK[n.o], 1); });
+  Object.keys(S.nodes).forEach(k => { const n = S.nodes[k]; if (guestAt(n) && S.treaty[AK[n.o]]) anger(AK[n.o], 1); });
   if (S.ref.cur) { S.ref.left--; if (S.ref.left <= 0) { const r = REF.find(x => x.k === S.ref.cur); S.ref.done.push(r.k); S.ref.cur = null; log(`Tech complete: ${r.n}.`, 'g'); if (r.k === 'direct') anger('L', 15); } }
   S.prov = {}; S.envoyN = 0;
   }

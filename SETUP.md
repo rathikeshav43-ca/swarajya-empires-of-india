@@ -72,3 +72,10 @@ Online games use the same Firebase project: no new services or keys.
 Publish `firestore.rules` again after this update. Each player now picks their own side when entering a room. The new rules check that someone joining a room adds exactly one free side, that the side holds their own account, and that no other player's side is touched. Without this update, joining a room fails with a permission error.
 
 To test the online code without Firebase: `python3 tools/sim_online.py fire` runs the live site's Firebase code against a stand-in Firestore (`tools/fakefire/`) that copies these rules; `python3 tools/sim_online.py mock` uses the built-in test backend. Both play eight stages: creating a room, choosing sides, two players grabbing one side at once, starting, rounds, leaving with a bot taking over, random adult players with the under-18 block, and a turn-based game timing out.
+
+### Rules update, 10 December 2026 (game stored in the room)
+
+Publish `firestore.rules` again. Online games now keep the game inside the room document (field `s`) to save database operations; the new rule lets room members write it and caps its size. Rooms started before this update will not load after it: finish or abandon them first, or start new rooms.
+
+To measure database use yourself: `python3 tools/meter_online.py [rounds] [seconds per turn]`. Note that browsing the Data tab in the Firebase console also counts as reads.
+

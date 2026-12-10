@@ -90,9 +90,10 @@ function renderMap() {
     const walls = n.lv.walls ? `<circle class="far" r="${14 + n.lv.walls * 1.5}" fill="none" stroke="${col}" stroke-width="1.5" opacity=".55"/>` : '';
     let tok = '';
     const t = tot(n);
-    if (t && !MPH.has(n.o)) { const ready = sumU(n.u) > 0, hpAvg = avgHp(n), tired = (n.fat || 0) >= 50; tok = `<g class="tok" transform="translate(17 -17)"><rect x="-16" y="-10" width="32" height="18" rx="5" fill="${ready ? '#f28a2e' : '#7a4a22'}" stroke="${tired ? '#ff5a3a' : '#141c18'}" stroke-width="${tired ? 2.5 : 1.5}"/><text y="4" fill="#1d1208">${t}</text><rect x="-14" y="9" width="28" height="3" rx="1.5" fill="#2a1a10"/><rect x="-14" y="9" width="${28 * hpAvg / 100}" height="3" rx="1.5" fill="${hpAvg > 70 ? '#7cc48a' : hpAvg > 40 ? '#e6bd55' : '#e0603f'}"/></g>`; }
+    if (t && !MPH.has(n.o)) { const ready = sumU(n.u) > 0, hpAvg = avgHp(n), tired = (n.fat || 0) >= 50; const tc = FAC.S[1]; tok = `<g class="tok" transform="translate(17 -17)"><rect x="-16" y="-10" width="32" height="18" rx="5" fill="${ready ? tc : shade(tc, .45)}" stroke="${tired ? '#ff5a3a' : '#141c18'}" stroke-width="${tired ? 2.5 : 1.5}"/><text y="4" fill="${ready && lum(tc) > .45 ? '#1d1208' : '#fff'}">${t}</text><rect x="-14" y="9" width="28" height="3" rx="1.5" fill="#2a1a10"/><rect x="-14" y="9" width="${28 * hpAvg / 100}" height="3" rx="1.5" fill="${hpAvg > 70 ? '#7cc48a' : hpAvg > 40 ? '#e6bd55' : '#e0603f'}"/></g>`; }
+    else if (t && MPH.has(n.o) && v === 2) { const oc = FAC[n.o][1]; tok = `<g class="tok" transform="translate(17 -17)"><rect x="-16" y="-10" width="32" height="18" rx="5" fill="${oc}" stroke="#141c18" stroke-width="1.5"/><text y="4" fill="${lum(oc) > .45 ? '#1d1208' : '#fff'}">${t}</text></g>`; }
     if (RESV) { const sp = special(id); if (sp.length) tok += `<g class="tok" transform="translate(0 41)">${sp.map((r, j) => `<g transform="translate(${(j - (sp.length - 1) / 2) * 30} 0)"><rect x="-14" y="-8" width="28" height="14" rx="4" fill="${RES[r].c}" stroke="#141c18"/><text y="3" fill="#141c18" style="font-size:10px">${RES[r].n.slice(0, 4)}</text></g>`).join('')}</g>`; }
-    else if (n.o !== 'S') { const gg = n.g + (MPH.has(n.o) ? tot(n) : 0); tok += `<text class="g" y="40" text-anchor="middle">${v === 2 ? gg + ' men' : v === 1 ? '~' + Math.max(10, Math.round(gg / 10) * 10) : '?'}</text>`; }
+    else if (n.o !== 'S') { const gg = n.g + (MPH.has(n.o) && v !== 2 ? tot(n) : 0); if (!(MPH.has(n.o) && v === 2 && !n.g)) tok += `<text class="g" y="40" text-anchor="middle">${v === 2 ? gg + ' men' : v === 1 ? '~' + Math.max(10, Math.round(gg / 10) * 10) : '?'}</text>`; }
     else if (n.mor < 35) tok += `<g class="tok" transform="translate(16 14)"><circle r="8" fill="#e6bd55" stroke="#141c18" stroke-width="1.5"/><text y="4" fill="#1d1208">!</text></g>`;
     const spy = S.spies[id] ? '<g class="tok" transform="translate(-17 -17)"><circle r="8" fill="#141c18" stroke="#e6bd55" stroke-width="1.5"/><circle r="3" fill="#e6bd55"/></g>' : '';
     const ar = v ? armiesAt(id).map((a, j) => `<g class="tok" transform="translate(${-21 - j * 8} ${14 + j * 6})"><path d="M-12 -10 h24 v10 q0 10 -12 14 q-12 -4 -12 -14z" fill="${v === 2 ? FAC[a.f][1] : '#5a5f5a'}" stroke="${(a.fat || 0) >= 50 ? '#ffb366' : '#0c120e'}" stroke-width="1.5"/><text y="4" fill="#fff">${v === 2 ? men(a) : '?'}</text></g>`).join('') : '';
@@ -110,10 +111,14 @@ function renderMap() {
   }).join('');
   renderForts();
   $$('.node').forEach(el => { const go = e => { if (e) e.stopPropagation(); if (DRAG) return; clickNode(el.dataset.f); }; el.onclick = go; el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); clickNode(el.dataset.f); } }; });
-  $('#legend').innerHTML = Object.entries(FAC).map(([k, v]) => `<span class="${S.dead[k] ? 'dead' : ''}"><i style="background:${v[1]}"></i>${v[0]}</span>`).join('') + '<button data-lg>Key</button><span class="lgt">Zoom in (or tap View) to see each fort up close · Tag: your troops, bar = health, red edge = tired · ⚠n: enemy arrives in n seasons · ! = unrest · dotted orange = siege · Res: regional resources</span>';
+  $('#legend').innerHTML = Object.entries(FAC).map(([k, v]) => `<span class="${S.dead[k] ? 'dead' : ''}"><i style="background:${v[1]}"></i>${v[0]}</span>`).join('') + '<button data-lg>Key</button><span class="lgt">Zoom in (or tap View) to see each fort up close · Tag in your colour: your troops (dim = resting), bar = health, red edge = tired · ⚠n: enemy arrives in n seasons · ! = unrest · dotted orange = siege · Res: regional resources</span>';
   const lb = $('#legend [data-lg]'); if (lb) lb.onclick = e => { e.stopPropagation(); $('#legend').classList.toggle('shut'); lb.textContent = $('#legend').classList.contains('shut') ? 'Key' : 'Hide key'; };
   if (lb && !$('#legend').classList.contains('shut')) lb.textContent = 'Hide key';
 }
+/* colour helpers: darken a hex colour, and its brightness (0 to 1) to pick readable text */
+const hexRgb = c => { const h = c.replace('#', ''), x = h.length === 3 ? h.split('').map(y => y + y).join('') : h; return [0, 2, 4].map(i => parseInt(x.slice(i, i + 2), 16)); };
+const shade = (c, k) => '#' + hexRgb(c).map(v => Math.round(v * k).toString(16).padStart(2, '0')).join('');
+const lum = c => { const [r, g, b] = hexRgb(c); return (.299 * r + .587 * g + .114 * b) / 255; };
 const avgHp = n => { const all = nodeU(n), t = sumU(all); if (!t) return 100; return Math.round(UN.reduce((a, x) => a + all[x.k] * (n.hp[x.k] ?? 100), 0) / t); };
 
 /* ---------- map command card ---------- */
@@ -154,7 +159,7 @@ function ctxMenu() {
     if (hostile) { const sieg = S.sieges[id]; const can = ADJ[id].filter(k => tot(S.nodes[k]) > 0 && (S.nodes[k].o === 'S')); if (sieg) h += `<div class="cb"><button class="btn sm" data-siege="${sieg}">Lift the siege (from ${F[sieg].n})</button></div>`; else if (can.length) h += `<div class="cb">${can.map(k => `<button class="btn sm" data-siege="${k}">Besiege from ${F[k].n}</button>`).join('')}</div>`; }
     h += `<div class="cb">${S.spies[id] ? '' : `<button class="btn sm" data-c="spy" ${spiesIdle() < 1 ? 'disabled' : ''}>${spiesIdle() < 1 ? 'No idle spy' : 'Send spy'}</button>`}${n.o === 'N' && ADJ[id].some(k => S.nodes[k].o === 'S') ? `<button class="btn sm" data-c="win" ${envoyLeft() < 1 || S.gold < 60 || S.anger.L >= 50 ? 'disabled' : ''}>Win over its lord (60 hon, an envoy)</button>` : ''}</div>`;
     if (hostile && !src.length && !cavSrc.length && !guns.length) h += '<p class="cs">None of your ready troops can reach it this season.</p>';
-    if (tot(n) > 0) { const ready = sumU(n.u); h += `<p class="cs" style="color:var(--saf2)">Your troops are guests here: ${compU(nodeU(n))}.</p><div class="cb"><button class="btn sm pri" data-c="march" ${ready ? '' : 'disabled'}>${ready ? `March / attack (${ready})` : 'Guests resting'}</button></div>`; }
+    if (guestAt(n)) { const ready = sumU(n.u); h += `<p class="cs" style="color:var(--saf2)">Your troops are guests here: ${compU(nodeU(n))}.</p><div class="cb"><button class="btn sm pri" data-c="march" ${ready ? '' : 'disabled'}>${ready ? `March / attack (${ready})` : 'Guests resting'}</button></div>`; }
     const ag = agentAt(id);
     if (ag) h += `<p class="cs" style="color:var(--gold);margin-top:8px"><b>${ag.name}</b> is inside · loyalty ${ag.loy}, skill ${ag.skill}${ag.acted === S.turn ? ' · already acted this season' : ''}</p>` + MISS.filter(m => !m.ok || m.ok(n, id)).map(m => `<div class="rr"><span>${m.n}<small>${m.d} · success ${Math.round(mChance(m, ag, n) * 100)}% · caught ${Math.round(mDetect(ag, n, true) * 100)}%+</small></span><button class="btn sm" data-ms="${m.k}" ${ag.acted === S.turn ? 'disabled' : ''}>Go</button></div>`).join('');
   }
@@ -203,7 +208,7 @@ function infoPanel() {
   { const sp = special(id); h += `<p class="inc">Produces: ${Object.entries(nodeRes(id)).filter(([, v]) => v).map(([r, v]) => `${RES[r].n.toLowerCase()} ${v}`).join(', ')}${sp.length ? ` <b style="color:var(--gold)">(regional: ${sp.map(r => RES[r].n.toLowerCase()).join(', ')})</b>` : ''}.</p>`; }
   if (S.sieges[id]) h += `<p class="inc" style="color:var(--saf2)">Under siege from ${F[S.sieges[id]].n}: its garrison starves each season.</p>`;
   if (S.spies[id]) { h += `<p class="inc" style="color:var(--gold)">Spy inside until ${whenOf(S.spies[id])}.</p>`; if (Object.values(CAP).includes(id)) { const fk = n.o, an = S.anger[AK[fk]]; h += `<p class="inc" style="color:var(--gold)">Court secrets: anger ${an}. ${an >= 60 ? (S.cd[fk] ? `Next army ready in ${S.cd[fk]} season(s).` : 'An army can march at once.') : 'No war plans while anger stays under 60.'}</p>`; } }
-  if (tot(n)) h += `<p class="inc" style="color:var(--saf2)">Your guests here: ${compU(nodeU(n))}, health ${avgHp(n)}%, fatigue ${Math.round(n.fat || 0)}.</p>`;
+  if (guestAt(n)) h += `<p class="inc" style="color:var(--saf2)">Your guests here: ${compU(nodeU(n))}, health ${avgHp(n)}%, fatigue ${Math.round(n.fat || 0)}.</p>`;
   b.innerHTML = h;
 }
 function kingPanel() {
