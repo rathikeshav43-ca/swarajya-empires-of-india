@@ -77,7 +77,11 @@ export default {
   async openRooms(pace) { const qs = await F.getDocs(F.query(F.collection(db, 'rooms'), F.where('open', '==', true), F.where('status', '==', 'lobby'), F.where('pace', '==', pace), F.limit(10))); const out = []; qs.forEach(d => out.push({ id: d.id, ...d.data() })); return out; },
   async joinRoom(id, seat, who) {
     const ref = F.doc(db, 'rooms', id);
-    await F.runTransaction(db, async t => { const x = await t.get(ref); const r = x.data(); if (!r || r.status !== 'lobby' || (r.seats[seat] && r.seats[seat].uid)) throw new Error('seat-taken'); t.update(ref, { ['seats.' + seat]: who, members: F.arrayUnion(who.uid), updatedAt: F.serverTimestamp() }); });
+    await F.runTransaction(db, async t => { const x = await t.get(ref); const r = x.data(); if (!r || r.status !== 'lobby' || (r.seats[seat] && (r.seats[seat].uid || r.seats[seat].bot))) throw new Error('seat-taken'); t.update(ref, { ['seats.' + seat]: who, joinSeat: seat, members: F.arrayUnion(who.uid), updatedAt: F.serverTimestamp() }); });
+  },
+  async moveSeat(id, from, to, who) {
+    const ref = F.doc(db, 'rooms', id);
+    await F.runTransaction(db, async t => { const x = await t.get(ref); const r = x.data(); if (!r || r.status !== 'lobby' || (r.seats[to] && (r.seats[to].uid || r.seats[to].bot))) throw new Error('seat-taken'); const p = { ['seats.' + to]: who, updatedAt: F.serverTimestamp() }; if (from && r.seats[from] && r.seats[from].uid === who.uid) p['seats.' + from] = F.deleteField(); t.update(ref, p); });
   },
   async updateRoom(id, patch) { const p = {}; for (const [k, v] of Object.entries(patch)) p[k] = v === undefined ? F.deleteField() : v; p.updatedAt = F.serverTimestamp(); await F.updateDoc(F.doc(db, 'rooms', id), p); },
   async commitTurn(id, ver, state, patch) {

@@ -146,3 +146,10 @@ Ideas for next maps: the Delhi Sultanate, Vijayanagara, the Ahoms, Ranjit Singh'
 - **Messages:** a fixed set of phrases (`MP.PRESETS` in `js/mp.js`), stored as numbers; the rules reject anything else.
 - **How it works:** the shared world is stored once per room in the map's own faction letters; each player sees it from their side through the same swap used for single player. The season is split into your realm, the AI against you, and the world (run once per round). See `js/mp.js`.
 - **Known limits:** the game trusts each player's browser to report its own turn honestly, so a determined cheater could edit their turn. Fine among friends; for ranked play with strangers, turns would need checking on a server. There is no friends list (invites go by code or link) and no push notification when it is your turn, unless the game is open in a browser tab.
+
+## v6.2: choosing sides online
+- Everyone entering a room picks their own side; a side someone has picked is locked for everyone else, and two players grabbing the same side at once can't both get it.
+- Fixed: while it wasn't your turn, the menu (Leave, Main menu, Profile) did nothing.
+- Fixed: a joining player could take a bot's side.
+- Room errors now say what went wrong (for example, Firestore rules not yet published).
+- `tools/sim_online.py` runs the full online flow; see SETUP.md.

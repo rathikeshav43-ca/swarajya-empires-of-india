@@ -160,6 +160,13 @@ const MP = (() => {
   function myRooms() { try { return JSON.parse(localStorage.getItem('mp-rooms-' + uid()) || '[]'); } catch (e) { return []; } }
 
   /* ---------- creating, joining and matchmaking ---------- */
+  function explain(e, what) {
+    const c = (e && (e.code || e.message)) || String(e);
+    console.warn(what, e);
+    if (/permission/i.test(c)) modal(`<h2>The server refused to ${what}</h2><p>Online play needs the latest Firestore rules. In the Firebase console open Firestore Database → Rules, paste the contents of <b>firestore.rules</b> from the game’s repository and press Publish, then try again.</p><p class="inc">Error: ${esc(c)}</p>`, [['OK', closeM]]);
+    else if (/unavailable|network|offline/i.test(c)) modal(`<h2>No connection</h2><p>Could not reach the server to ${what}. Check your internet connection and try again.</p><p class="inc">Error: ${esc(c)}</p>`, [['OK', closeM]]);
+    else modal(`<h2>Could not ${what}</h2><p class="inc">Error: ${esc(c)}</p>`, [['OK', closeM]]);
+  }
   const code = () => Array.from({ length: 6 }, () => CODE[Math.floor(Math.random() * CODE.length)]).join('');
   const adult = () => Account.profile && Account.profile.ageBand === '18+';
   const meSeat = () => ({ uid: uid(), name: (Account.profile && Account.profile.name) || 'Player', emblem: (Account.profile && Account.profile.emblem) || 'flag', bot: false, lastSeen: Date.now() });
@@ -176,21 +183,30 @@ const MP = (() => {
   }
   async function join(c, side) {
     c = (c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    const r = await be().getRoom(c); if (!r) { toastMsg('No room with that code.'); return false; }
-    if (r.members.includes(uid())) { await open(c); return true; }
-    if (r.status !== 'lobby') { toastMsg('That game has already started.'); return false; }
-    if (r.open && !adult() && r.host !== uid()) { toastMsg('Random-player rooms are for adults. Ask a friend for an invite code.'); return false; }
-    const free = sidesOf(r).filter(k => !r.seats[k] || !r.seats[k].uid);
-    const s = side && free.includes(side) ? side : free[0]; if (!s) { toastMsg('That room is full.'); return false; }
-    try { await be().joinRoom(c, s, meSeat()); } catch (e) { toastMsg('Someone took that seat first. Try again.'); return false; }
+    let r; try { r = await be().getRoom(c); } catch (e) { explain(e, 'open that room'); return false; }
+    if (!r) { modal('<h2>No room with that code</h2><p>Check the six letters and try again. Codes use capital letters and numbers.</p>', [['OK', closeM]]); return false; }
+    if (r.members.includes(uid()) && Object.values(r.seats).some(s => s && s.uid === uid())) { await open(c); return true; }
+    if (r.status !== 'lobby') { modal('<h2>That game has already started</h2><p>Ask the host to create a new room, or wait for this game to finish.</p>', [['OK', closeM]]); return false; }
+    if (r.open && !adult() && r.host !== uid()) { modal('<h2>This room is for adults</h2><p>Random-player rooms are for players 18 and over. Ask a friend to create a private room and share its code.</p>', [['OK', closeM]]); return false; }
+    if (!side) { pickSide(r); return true; }
+    try { await be().joinRoom(c, side, meSeat()); }
+    catch (e) { if (/seat|taken/i.test(String(e && (e.message || e)))) { toastMsg('Someone took that side first. Pick another.'); const r2 = await be().getRoom(c); if (r2) pickSide(r2); return false; } explain(e, 'join the room'); return false; }
     await open(c); return true;
+  }
+  /* each joiner picks a side; sides already taken are shown but cannot be chosen */
+  function pickSide(r) {
+    const sc = SCEN[r.map];
+    const rows = playableSides(sc).map(([k, v, t]) => { const s = r.seats[k], taken = s && (s.uid || s.bot);
+      return `<div class="dr ${taken ? 'taken' : ''}"><span><b><i class="swatch" style="background:${v[1]}"></i>${v[0]}</b><br><small>${t}</small></span>${taken ? `<span class="inc">${s.bot ? 'Bot player' : 'Taken by ' + esc(s.name)}</span>` : `<button class="btn sm pri" data-pick="${k}">Choose</button>`}</div>`; }).join('');
+    modal(`<p class="kick">Room ${r.code} · ${sc.title}</p><h2>Choose your side</h2><p class="inc">A side taken by another player is locked. Sides nobody takes stay with the computer.</p>${rows}`, [['Cancel', closeM]]);
+    $$('[data-pick]').forEach(b => b.onclick = async () => { $$('[data-pick]').forEach(x => x.disabled = true); closeM(); await join(r.code, b.dataset.pick); });
   }
   async function random(pace) {
     if (!adult()) { modal('<h2>Random players are for adults</h2><p>Players under 18 can play online with friends using an invite code. Ask a friend to create a room and share its code with you.</p>', [['OK', closeM]]); return; }
-    const list = (await be().openRooms(pace)).filter(r => !r.members.includes(uid()) && sidesOf(r).some(k => !r.seats[k] || !r.seats[k].uid));
-    if (list.length && await join(list[0].code)) return;
+    let list = []; try { list = (await be().openRooms(pace)).filter(r => !r.members.includes(uid()) && sidesOf(r).some(k => !r.seats[k] || (!r.seats[k].uid && !r.seats[k].bot))); } catch (e) { explain(e, 'look for open rooms'); return; }
+    if (list.length) { await join(list[0].code); return; }
     const maps = Object.keys(SCEN), map = maps[Math.floor(Math.random() * maps.length)];
-    await create({ map, side: 'S', pace, diff: 1, world: 'open', seasons: pace === 'live' ? 24 : 40, turnSec: 120, turnHours: 24, open: true });
+    try { await create({ map, side: 'S', pace, diff: 1, world: 'open', seasons: pace === 'live' ? 24 : 40, turnSec: 120, turnHours: 24, open: true }); } catch (e) { explain(e, 'create a room'); }
   }
   const sidesOf = r => playableSides(SCEN[r.map]).map(x => x[0]);
   async function start(withBots) {
@@ -202,8 +218,8 @@ const MP = (() => {
     const patch = { status: 'playing', order: taken, turnIdx: 0, turnOf: taken[0], deadline: Date.now() + (room.pace === 'live' ? room.turnSec * 1000 : room.turnHours * 3600e3), round: 1 };
     await be().commitTurn(rid, room.ver, JSON.stringify(C), patch);
   }
-  async function addBot() { const k = sidesOf(room).find(x => !room.seats[x]); if (!k) return; await be().updateRoom(rid, { [`seats.${k}`]: { uid: null, name: 'Bot', emblem: 'swords', bot: true } }); }
-  async function changeSeat(k) { if (!room || room.status !== 'lobby' || (room.seats[k] && (room.seats[k].uid || room.seats[k].bot))) return; const p = { [`seats.${k}`]: meSeat() }; if (me) p[`seats.${me}`] = undefined; await be().updateRoom(rid, p); }
+  async function addBot() { const k = sidesOf(room).find(x => !room.seats[x]); if (!k) return; try { await be().updateRoom(rid, { [`seats.${k}`]: { uid: null, name: 'Bot', emblem: 'swords', bot: true } }); } catch (e) { explain(e, 'add a bot'); } }
+  async function changeSeat(k) { if (!room || room.status !== 'lobby' || (room.seats[k] && (room.seats[k].uid || room.seats[k].bot))) return; try { await be().moveSeat(rid, me, k, meSeat()); } catch (e) { if (/seat|taken/i.test(String(e && (e.message || e)))) toastMsg('Someone took that side first.'); else explain(e, 'change side'); } }
   async function leave() {
     if (!room) { leaveView(); return; }
     if (room.status === 'lobby') { const p = {}; if (me) p[`seats.${me}`] = undefined; await be().updateRoom(rid, p).catch(() => { }); }
@@ -248,8 +264,9 @@ const MP = (() => {
       <p class="inc">Game</p><div class="opt"><label><input type="radio" name="mpWorld" value="open" checked><span><b>Open world</b><small>Fair start for every player.</small></span></label><label><input type="radio" name="mpWorld" value="story"><span><b>Historical start</b><small>Sides start as history had them: some much stronger than others.</small></span></label></div>
       <p class="inc">Difficulty of the computer powers <select id="mpDiff">${DIFF.map((d, i) => `<option value="${i}" ${i === 1 ? 'selected' : ''}>${d.n}</option>`).join('')}</select> · Length <select id="mpSeasons"><option value="16">16 seasons</option><option value="24" selected>24 seasons</option><option value="40">40 seasons</option></select></p>
       ${adult() ? '<div class="opt"><label><input type="checkbox" id="mpOpen"><span><b>Let random players join</b><small>Adults only. Leave unticked for friends with the code.</small></span></label></div>' : '<p class="inc">Your room is private: only people with the code can join.</p>'}`,
-      [['Create room', async () => { const g = s => $(s) && $(s).value; const pace = document.querySelector('[name=mpPace]:checked').value; closeM();
-        try { await create({ map: g('#mpMap'), side: g('#mpSide'), pace, diff: +g('#mpDiff'), world: document.querySelector('[name=mpWorld]:checked').value, seasons: +g('#mpSeasons'), turnSec: +g('#mpSec'), turnHours: +g('#mpHrs'), open: $('#mpOpen') && $('#mpOpen').checked }); } catch (e) { console.warn(e); toastMsg('Could not create the room. Check your connection.'); } }, 'pri'], ['Back', menu]]);
+      [['Create room', async () => { const g = s => $(s) && $(s).value; const pace = document.querySelector('[name=mpPace]:checked').value;
+        const o = { map: g('#mpMap'), side: g('#mpSide'), pace, diff: +g('#mpDiff'), world: document.querySelector('[name=mpWorld]:checked').value, seasons: +g('#mpSeasons'), turnSec: +g('#mpSec') || 120, turnHours: +g('#mpHrs') || 24, open: !!($('#mpOpen') && $('#mpOpen').checked) }; closeM();
+        try { await create(o); } catch (e) { explain(e, 'create the room'); } }, 'pri'], ['Back', menu]]);
     $('#mpMap').onchange = () => { $('#mpSide').innerHTML = sideOpts($('#mpMap').value); };
   }
   function lobby() {
@@ -259,7 +276,7 @@ const MP = (() => {
     modal(`<p class="kick">Room ${r.code} · ${r.pace === 'live' ? `live, ${r.turnSec} s a turn` : `turns any time, ${r.turnHours} h each`} · ${r.open ? 'open to random adults' : 'private'}</p><h2>${sc.title}</h2>
       <div class="dr"><span>Invite code <b style="font-size:22px;letter-spacing:3px">${r.code}</b><br><small>Friends can enter it under Play online, or open the link.</small></span><span><button class="btn sm" data-share>Share link</button></span></div>
       ${seats}<p class="inc">${host ? 'Start when your friends have joined. Empty sides stay with the computer; you can also add bot players.' : 'Waiting for the host to start the game.'}</p>`,
-      host ? [['Start game', () => start(false), 'pri'], ['Add a bot player', addBot], ['Leave', () => { closeM(); leave(); }]] : [['Leave', () => { closeM(); leave(); }]]);
+      host ? [['Start game', () => start(false).catch(e => explain(e, 'start the game')), 'pri'], ['Add a bot player', addBot], ['Leave', () => { closeM(); leave(); }]] : [['Leave', () => { closeM(); leave(); }]]);
     $$('[data-seat]').forEach(b => b.onclick = () => changeSeat(b.dataset.seat));
     const sh = $('[data-share]'); if (sh) sh.onclick = async () => { const text = `Join my Shasan game: room ${r.code}`; try { if (navigator.share) await navigator.share({ title: 'Shasan: Rise of Empires', text, url: link }); else { await navigator.clipboard.writeText(`${text} ${link}`); toastMsg('Invite link copied.'); } } catch (e) { } };
   }
@@ -301,18 +318,18 @@ const MP = (() => {
   function toastMsg(m) { const t = $('#toast'); if (!t) return; t.innerHTML = `<div>${m}</div>`; t.hidden = false; clearTimeout(MP._tt); MP._tt = setTimeout(() => { t.hidden = true; }, 4000); }
 
   /* while it isn't your turn you can look around, but not give orders */
-  const VIEW_OK = '.node, [data-tab], [data-c="close"], [data-c="look"], [data-pop], [data-pc], .psec > h5, #side, #sideTog, .zoom, #legend, #mpBar, #mbox, #modal, .battle, #toast, #map';
+  const VIEW_OK = '.node, [data-m], [data-tab], [data-c="close"], [data-c="look"], [data-pop], [data-pc], .psec > h5, #side, #sideTog, .zoom, #legend, #mpBar, #mbox, #modal, .battle, #toast, #map';
   document.addEventListener('click', e => {
     if (!room || !inGame || room.status !== 'playing' || myTurn() || $('#game').hidden) return;
     const t = e.target; if (!t.closest || !t.closest('#game')) return;
-    if (t.closest('#endBtn') || (t.closest('#ctx, #pop') && t.closest('button:not([data-tab]):not([data-c="close"]):not([data-c="look"]):not([data-pc])') && !t.closest('.psec > h5'))) { e.stopPropagation(); e.preventDefault(); toastMsg('Wait for your turn.'); return; }
+    if (t.closest('#endBtn') || (t.closest('#ctx, #pop') && t.closest('button:not([data-m]):not([data-tab]):not([data-c="close"]):not([data-c="look"]):not([data-pc])') && !t.closest('.psec > h5'))) { e.stopPropagation(); e.preventDefault(); toastMsg('Wait for your turn.'); return; }
     if (!t.closest(VIEW_OK)) { e.stopPropagation(); e.preventDefault(); }
   }, true);
 
   return {
     PRESETS, menu, join, random, leave, claim, endTurn: endMyTurn, detach() { stop(); room = null; rid = null; C = null; inGame = false; MPH = new Set(); MP.ui(false); if (S && S.mp) S = null; }, active: () => !!(room && inGame), myTurn,
     ui(on) { const g = $('#game'); g.classList.toggle('mp', !!on); if (!on) { g.classList.remove('mpwait'); $('#endBtn').textContent = 'End season'; } },
-    roomCode: () => room && room.code,
+    roomCode: () => room && room.code, _pickSide: pickSide,
     _create: create, _start: start, _addBot: addBot, _say: say,
     _debug: () => ({ room, me, ver, C, busy, inGame })
   };
