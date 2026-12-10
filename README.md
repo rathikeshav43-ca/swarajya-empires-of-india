@@ -204,3 +204,6 @@ Ideas for next maps: the Delhi Sultanate, Vijayanagara, the Ahoms, Ranjit Singh'
 - Effects: taps, opening a fort, coins, building, recruiting (horn), marching drums, spy, sword clashes, arrows, cannon, alarm, the season gong, victory and defeat.
 - Menu → Sound on/off, music and effects volume (kept in this browser). Audio starts on the first tap, as browsers require.
 
+## v7.2: story intro
+- A new campaign opens with a painted story intro (`js/intro.js`): the age (a historical opening for each map), the rival powers' banners, your banner raised over your seat with your side's own words, and your goal with its key forts glowing on the painted map. Narration fades in word by word over a slow pan, with the solemn theme and a gong. Tap or Next to go on, Skip to end; Menu → Story intro turns it off. Not shown online or when continuing a save.
+

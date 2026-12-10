@@ -13,7 +13,7 @@ let TUT = null;
   const tr = trade; trade = function (...x) { if (TUT) TUT.flags.traded = 1; return tr.apply(this, x); };
 })();
 
-const nodeEl = id => document.querySelector(`.node[data-f="${id}"] circle[r="12"]`);
+const nodeEl = id => document.querySelector(`.node[data-f="${id}"] .far circle`); // the fort's medallion
 const q1 = s => document.querySelector(s);
 
 function tutPickTargets() {
