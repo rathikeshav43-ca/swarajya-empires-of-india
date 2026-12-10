@@ -65,7 +65,7 @@ export default {
   async deleteData() {
     const uid = auth.currentUser.uid; const qs = await F.getDocs(F.collection(db, 'users', uid, 'saves'));
     await Promise.all(qs.docs.map(d => F.deleteDoc(d.ref))); await F.deleteDoc(F.doc(db, 'users', uid)); await A.signOut(auth);
-  }
+  },
 
   /* ---------- multiplayer rooms (the room's id is its 6-letter invite code) ---------- */
   async createRoom(id, data) {
