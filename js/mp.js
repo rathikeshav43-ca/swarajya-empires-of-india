@@ -94,23 +94,24 @@ const MP = (() => {
     if (!myTurn() || busy) return; busy = true;
     try {
       const v0 = ver, last = lastInRound();
-      const k = endTurn({ player: true, ai: true, world: last }); render(); toast(k);
+      const k = endTurn({ player: true, ai: true, world: last }); const q = (S.battleQ || []).splice(0); render(); toast(k);
       absorb(S, me); await commit(v0, advance({ [`seats.${me}.miss`]: 0 }));
-      Account.maybeAd(C.turn);
+      if (q.length) { S.battleQ = q; await playQueuedBattles(); }
+      if (room && room.pace !== 'live') await Account.maybeAd(C.turn); // a live game has a turn clock, so no ad breaks there
     } catch (e) { console.warn(e); toastMsg('Could not send your turn. Check your connection; it will be retried.'); }
     finally { busy = false; }
   }
   /* a bot plays seat X: the player left, or ran out of time */
   async function botTurn(X, timedOut) {
-    busy = true; const v0 = ver;
+    busy = true; const v0 = ver, pend = PEND.slice();
     try {
       S = view(X); VIS = visMap(); window.BOTS.smart();
-      endTurn({ player: true, ai: true, world: lastInRound() }); absorb(S, X);
+      endTurn({ player: true, ai: true, world: lastInRound() }); S.battleQ = []; absorb(S, X);
       const patch = {};
       if (timedOut) { const miss = (room.seats[X].miss || 0) + 1; patch[`seats.${X}.miss`] = miss; if (room.pace === 'live' && miss >= 2) patch[`seats.${X}.bot`] = true; }
       await commit(v0, advance(patch));
     } catch (e) { if (!/stale/.test(String(e))) console.warn(e); }
-    finally { busy = false; if (me && C) { S = view(me); if (inGame) render(); } }
+    finally { PEND = pend; busy = false; if (me && C) { S = view(me); VIS = visMap(); if (inGame) render(); } }
   }
   /* any open client may drive bots and timeouts; the version check keeps two from both doing it */
   async function tick() {
@@ -140,6 +141,8 @@ const MP = (() => {
     const was = room; room = r;
     me = Object.keys(r.seats).find(k => r.seats[k] && r.seats[k].uid === uid()) || null;
     if (r.status === 'lobby') { lobby(); return; }
+    if (r.status === 'playing' && me && r.seats[me].out && !(was && was.seats[me] && was.seats[me].out) && inGame)
+      modal('<h2>Your realm has fallen</h2><p>Your last fort is lost. You are out of this game, but you can keep watching how it ends.</p>', [['Keep watching', closeM, 'pri'], ['Main menu', () => { closeM(); goHome(); }]]);
     if (r.status === 'playing' && C && ver === r.ver) { drawBar(); return; }
     if (r.status === 'over' && C) showOver();
     if (was && was.status === 'lobby' && r.status === 'playing') closeM();

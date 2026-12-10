@@ -153,3 +153,9 @@ Ideas for next maps: the Delhi Sultanate, Vijayanagara, the Ahoms, Ranjit Singh'
 - Fixed: a joining player could take a bot's side.
 - Room errors now say what went wrong (for example, Firestore rules not yet published).
 - `tools/sim_online.py` runs the full online flow; see SETUP.md.
+
+## v6.3: game types kept apart
+- Fixed: in an online room where every rival side was a human player, any order showed the single-player "Sole master of the map" screen. Single-player end checks and end screens no longer run in online games; online games end only by the room's rules (last realm standing, goal claimed, season limit).
+- Online: battle scenes from your season now play for you, as in single player, and are no longer stored in the shared game. A bot turn played on your device leaves no pop-ups or battle scenes behind. A player knocked out is told once and can keep watching. No ad breaks in live online games (turn clock); turn-based online games keep them for free players.
+- `tools/sim_modes.py` checks each game type's own rules and pop-ups (storyline goals, open world, online), and that moving between single-player and online games leaves nothing behind.
+

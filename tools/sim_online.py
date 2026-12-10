@@ -102,6 +102,15 @@ with sync_playwright() as p:
             for pg in everyone:
                 if pg.evaluate('MP.myTurn()'): pg.click('#endBtn'); pg.wait_for_timeout(1600)
         A.wait_for_timeout(800)
+    # real orders on your turn: each one runs the same after-action checks as tapping a button
+    acted = 0
+    for pg in everyone:
+        if pg.evaluate('MP.myTurn()'):
+            pg.evaluate("(()=>{ const n = mine()[0]; S.sel = n.id; render(); })()"); pg.wait_for_timeout(300)
+            pg.evaluate("after()"); pg.wait_for_timeout(500); acted += 1
+            check('Sole master' not in modal_text(pg) and not pg.evaluate('S.over'), 'an order on your turn does not end the online game')
+            pg.click('#endBtn'); pg.wait_for_timeout(1600); break
+    check(acted == 1, 'one player gave an order on their turn')
     vs = [st(pg) for pg in everyone]
     check(len({(v['ver'], v['turn'], v['turnOf']) for v in vs}) == 1 and vs[0]['turn'] >= 3, f'all five agree on the world (season {vs[0]["turn"]}, version {vs[0]["ver"]})')
     blocked_before = st(B)

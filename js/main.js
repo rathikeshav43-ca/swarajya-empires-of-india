@@ -50,11 +50,13 @@ function randomEvent() {
   modal(`<p class="kick">${KIND[ev.k] || 'Event'} · ${season()} ${year()}</p><h2>${fmt(ev.title)}</h2><p>${fmt(ev.text)}</p>`, ev.ch.map(c => [`<b>${fmt(c.l)}</b><small>${fmt(c.d)}</small>`, () => { const r = c.f(); log(`${fmt(ev.title)}: ${fmt(c.l)}.`); render(); save(); modal(`<p class="kick">${fmt(ev.title)}</p><p>${fmt(r)}</p>`, [['Continue', closeM, 'pri']]); }, 'choice']));
 }
 function endScreen(title, text) {
+  if (S.mp) return;
   S.over = true; save();
   modal(`<p class="kick">${season()} ${year()} · ${SC.title}</p><h2>${title}</h2><p>${text}</p>${SC.hist ? `<p class="inc" style="border-left:3px solid var(--gold);padding-left:10px"><b>What really happened.</b> ${SC.hist}</p>` : ''}<table class="bk"><tr><td>Final score</td><td><b>${score()}</b></td></tr><tr><td>Seasons</td><td>${S.turn}</td></tr><tr><td>Forts held</td><td>${mine().length}</td></tr><tr><td>Powers destroyed</td><td>${Object.keys(S.dead).map(f => FAC[f][0]).join(', ') || 'none'}</td></tr><tr><td>Techs</td><td>${S.ref.done.length}</td></tr><tr><td>Difficulty</td><td>${DIFF[S.cfg.diff].n}</td></tr></table>`,
     [['Play again', () => { closeM(); setupDialog(S.sc); }, 'pri'], ['Main menu', goHome]]);
 }
 function checkEnd() {
+  if (S.mp) return false; // online games end only through the room (last realm standing, goal claimed, or the season limit)
   if (S.over) return true;
   if (mine().length === 0) { endScreen('Your realm has fallen', `Your last fort is lost after ${S.turn} seasons. The idea survives in the hills, waiting for another leader.`); return true; }
   if (S.cfg.mode === 'limited' && S.turn > S.cfg.limit) { endScreen('The chronicle closes', `${S.cfg.limit} seasons have passed. History will judge your reign by its score.`); return true; }
