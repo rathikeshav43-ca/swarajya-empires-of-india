@@ -10,7 +10,7 @@
 'use strict';
 const MP = (() => {
   const PRESETS = ['Hello!', 'Good luck!', 'Alliance against the strongest?', 'Peace between us?', 'No deal.', 'Watch your borders!', 'Well fought.', 'Thinking…', 'Your move.', 'Thanks!', 'Sorry!', 'Good game!'];
-  const SHARED = ['sc', 'cfg', 'turn', 'nodes', 'armies', 'dead', 'war', 'pact', 'rcd', 'press', 'mref', 'lastPrice', 'aid'];
+  const SHARED = ['sc', 'cfg', 'turn', 'nodes', 'armies', 'dead', 'war', 'pact', 'rcd', 'press', 'mref', 'lastPrice', 'aid', 'ops'];
   const CODE = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   const LIVE_SEC = [60, 90, 120, 180], ASYNC_H = [12, 24, 48];
   const clone = o => JSON.parse(JSON.stringify(o));
@@ -31,6 +31,9 @@ const MP = (() => {
     if (st.war) { const r = {}; for (const [k, v] of Object.entries(st.war)) r[pair(k)] = v; st.war = r; }
     if (st.pact) { const r = {}; for (const [k, v] of Object.entries(st.pact)) r[pair(k)] = s1(v); st.pact = r; }
     if (st.battleQ) st.battleQ.forEach(b => { b.fA = s1(b.fA); b.fD = s1(b.fD); });
+    if (st.moles) st.moles.forEach(m => { m.f = s1(m.f); });
+    if (st.captives) st.captives.forEach(c => { c.f = s1(c.f); });
+    if (st.ops) st.ops.forEach(o => { o.by = s1(o.by); if (o.caught) o.caught = s1(o.caught); if (o.fate && o.fate.by) o.fate.by = s1(o.fate.by); });
     return st;
   }
   /* the world as player X sees it */

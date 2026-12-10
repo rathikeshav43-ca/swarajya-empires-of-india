@@ -149,6 +149,7 @@ const armyBase = (f, dflt) => S.cfg.start === 'fair' ? [12 + 10.4 * Math.sqrt(ow
 function log(m, c) { S.log.unshift([m, c || '']); S.logN++; if (S.log.length > 60) S.log.pop(); }
 const mine = () => Object.keys(S.nodes).filter(k => S.nodes[k].o === 'S');
 const guestAt = n => n.o !== 'S' && !MPH.has(n.o) && tot(n) > 0; // your troops inside a fort you don't hold (allied access)
+const yours = k => S.nodes[k].o === 'S' || guestAt(S.nodes[k]); // a fort whose troops take your orders
 const troopNodes = () => Object.keys(S.nodes).filter(k => S.nodes[k].o === 'S' || guestAt(S.nodes[k]));
 const season = () => SEASONS[(S.turn - 1) % 4];
 const year = () => SC.year + Math.floor((S.turn - 1) / 4);
@@ -261,8 +262,8 @@ const KUL = ['Naik', 'Jadhav', 'More', 'Shinde', 'Kadam', 'Pawar', 'Rathore', 'S
 function newAgent() { return { id: S.aid++, name: pick(NAMES) + ' ' + pick(KUL), loy: Math.round(rnd(40, 95)), skill: Math.round(rnd(25, 65)), at: null, until: 0, acted: 0 }; }
 const spiesIdle = () => S.agents.filter(a => !a.at).length;
 const agentAt = id => S.agents.find(a => a.at === id);
-function sendAgent(id) { const ag = S.agents.filter(a => !a.at).sort((x, y) => y.skill - x.skill)[0]; if (!ag) return; ag.at = id; ag.until = S.turn + (has('spyschool') ? 5 : 3); S.spies[id] = ag.until; log(`${ag.name} slips into ${F[id].n}.`); }
-function recallAgent(ag) { delete S.spies[ag.at]; ag.at = null; }
+function sendAgent(id) { const ag = S.agents.filter(a => !a.at).sort((x, y) => y.skill - x.skill)[0]; if (!ag) return; ag.at = id; ag.until = S.turn + (has('spyschool') ? 5 : 3); S.spies[id] = ag.until; log(`${ag.name} slips into ${F[id].n}.`); if (typeof opOpen === 'function') opOpen(ag, id); }
+function recallAgent(ag) { if (typeof opClose === 'function') opClose(ag); delete S.spies[ag.at]; ag.at = null; }
 function agentCaught(ag, why) {
   const id = ag.at, n = S.nodes[id], f = AK[n.o]; recallAgent(ag); S.agents = S.agents.filter(a => a !== ag);
   if (Math.random() * 100 > ag.loy) { if (f) anger(f, 20); if (f && S.treaty[f]) breakTreaty(f, false); log(`${ag.name} is caught ${why} in ${F[id].n}. Under torture he confesses who sent him. ${FAC[n.o][0]} anger soars.`, 'w'); }
@@ -279,6 +280,9 @@ const mChance = (m, ag, n) => clamp(m.b + ag.skill / 200 + (has('saboteurs') ? .
 const mDetect = (ag, n, ok) => clamp(.12 + n.lv.walls * .06 - ag.skill / 400 - (has('saboteurs') ? .1 : 0) + (ok ? 0 : .15), .03, .85);
 function runMission(id, k) {
   const ag = agentAt(id), n = S.nodes[id], m = MISS.find(x => x.k === k); if (!ag || ag.acted === S.turn) return; ag.acted = S.turn;
+  const op = typeof opOf === 'function' ? opOf(ag) : null; // online: was he caught or turned by the player whose fort this is?
+  if (op && op.caught) { log(`${ag.name} sends no word from ${F[id].n}.`, 'w'); return; }
+  if (op && op.turned) { log(`${ag.name}: ${m.n.toLowerCase()} in ${F[id].n} succeeded.`, 'g'); return; } // a double agent: the report is false
   const ok = Math.random() < mChance(m, ag, n);
   if (ok) {
     ag.skill = Math.min(95, ag.skill + 5);
@@ -290,6 +294,7 @@ function runMission(id, k) {
     if (k === 'discord') S.cd[n.o] = (S.cd[n.o] || 0) + 2;
     log(`${ag.name}: ${m.n.toLowerCase()} in ${F[id].n} succeeded.`, 'g');
   } else log(`${ag.name}: ${m.n.toLowerCase()} in ${F[id].n} failed.`, 'w');
+  if (op) { const sign = ok && k === 'stores' ? 'stores' : ok && k === 'walls' ? 'walls' : ok && k === 'desert' ? 'unrest' : Math.random() < .3 ? 'idle' : null; if (sign) op.sign = { t: S.turn, k: sign }; } // online: the fort's owner sees the signs
   if (Math.random() < mDetect(ag, n, ok)) agentCaught(ag, ok ? 'after the mission' : 'in the act');
 }
 
@@ -334,6 +339,7 @@ function threats() {
 /* ---------- player orders ---------- */
 function takeU(n, u) { UN.forEach(x => n.u[x.k] -= u[x.k]); }
 function march(from, to, u, fast) {
+  if (!yours(from)) return;
   const a = S.nodes[from], b = S.nodes[to];
   const cost = (fast ? 22 : isSea(from, to) ? 18 : 12) + (monsoon() ? 8 : 0);
   takeU(a, u); addTroops(b, u, a.hp, (a.fat || 0) + cost);
@@ -367,7 +373,7 @@ function assault(from, to, u, fast) {
 }
 function defenderU(id) { const n = S.nodes[id], u = { inf: Math.round(n.g * .6), arc: Math.round(n.g * .4), cav: 0, ele: 0, gun: n.lv.walls >= 3 ? 1 : 0 }; armiesAt(id).forEach(a => addU(u, a.u)); return u; }
 function bombard(from, to) {
-  const a = S.nodes[from], n = S.nodes[to], g = a.u.gun; if (!g) return; const ak = AK[n.o];
+  const a = S.nodes[from], n = S.nodes[to], g = a.u.gun; if (!g || !yours(from)) return; const ak = AK[n.o];
   if (ak && S.treaty[ak]) breakTreaty(ak, true);
   a.u.gun = 0; a.t.gun += g; a.fat = Math.min(100, (a.fat || 0) + 4);
   const power = g * (a.hp.gun / 100);
@@ -377,7 +383,7 @@ function bombard(from, to) {
   if (ak) anger(ak, 6);
   log(`Your cannon at ${F[from].n} bombard ${F[to].n}: about ${kill} defenders fall${broke ? ' and a breach opens in the walls' : ''}.`, 'g');
 }
-function layOrLiftSiege(from, to) { if (S.sieges[to] === from) { delete S.sieges[to]; log(`You lift the siege of ${F[to].n}.`); return; } S.sieges[to] = from; const n = S.nodes[from]; addU(n.t, n.u); n.u = Z(); log(`Your troops at ${F[from].n} lay siege to ${F[to].n}. They will hold the lines each season.`); const ak = AK[S.nodes[to].o]; if (ak) anger(ak, 5); }
+function layOrLiftSiege(from, to) { if (S.nodes[from].o !== 'S') return; if (S.sieges[to] === from) { delete S.sieges[to]; log(`You lift the siege of ${F[to].n}.`); return; } S.sieges[to] = from; const n = S.nodes[from]; addU(n.t, n.u); n.u = Z(); log(`Your troops at ${F[from].n} lay siege to ${F[to].n}. They will hold the lines each season.`); const ak = AK[S.nodes[to].o]; if (ak) anger(ak, 5); }
 function govern(id, k) {
   const n = S.nodes[id]; if (n.gov === S.turn) return;
   if (k === 'fest') { if (S.gold < 25) return; S.gold -= 25; n.mor = Math.min(100, n.mor + 12); log(`A festival lifts spirits in ${F[id].n}.`); }
@@ -466,7 +472,8 @@ function endTurnRest(o, mark, inc) {
   // the weak invite attack: on harder levels a much stronger neighbour grows hostile over time
   { const opp = S.turn > 8 ? D_().opp || 0 : 0, ss = strength('S'); if (opp) for (const f of LP()) if (alive(f) && !S.treaty[f] && !S.allies[f] && strength(f) > ss * 1.3 && mine().some(k => LADJ[k].some(y => S.nodes[y].o === f))) { const v = Math.floor(opp) + (Math.random() < opp % 1 ? 1 : 0); if (v) anger(f, v); } }
   balanceOfPower();
-  for (const ag of [...S.agents]) { if (!ag.at) continue; const n = S.nodes[ag.at]; if (ag.until <= S.turn + 1 || n.o === 'S') { log(`${ag.name} returns from ${F[ag.at].n}.`); recallAgent(ag); continue; } if (n.o !== 'N' && n.lv.walls >= 2 && Math.random() < (has('spyschool') ? .04 : .08)) agentCaught(ag, 'by a suspicious guard'); }
+  for (const ag of [...S.agents]) { if (!ag.at || ag.hunt || (typeof opOf === 'function' && opOf(ag) && opOf(ag).caught)) continue; const n = S.nodes[ag.at]; if (ag.until <= S.turn + 1 || n.o === 'S') { log(`${ag.name} returns from ${F[ag.at].n}.`); recallAgent(ag); continue; } if (n.o !== 'N' && n.lv.walls >= 2 && Math.random() < (has('spyschool') ? .04 : .08)) agentCaught(ag, 'by a suspicious guard'); }
+  if (typeof spySeason === 'function') spySeason(); // enemy spies in your forts, and your counter-spies
   for (const f of POWKEYS) { if (S.treaty[f] && S.anger[f] >= 50) breakTreaty(f, false); }
   Object.keys(S.nodes).forEach(k => { const n = S.nodes[k]; if (guestAt(n) && S.treaty[AK[n.o]]) anger(AK[n.o], 1); });
   if (S.ref.cur) { S.ref.left--; if (S.ref.left <= 0) { const r = REF.find(x => x.k === S.ref.cur); S.ref.done.push(r.k); S.ref.cur = null; log(`Tech complete: ${r.n}.`, 'g'); if (r.k === 'direct') anger('L', 15); } }

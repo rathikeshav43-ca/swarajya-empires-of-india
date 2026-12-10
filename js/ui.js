@@ -67,14 +67,14 @@ function render() {
   if (ships()) chips.push(['Ships', ships()]);
   if (S.cfg.mode !== 'conquest') chips.push(['Score', score()]);
   $('#stats').innerHTML = chips.map(([l, v, d]) => `<div>${l}<b>${v}${d !== undefined ? ` <small style="color:${d >= 0 ? 'var(--ok)' : 'var(--red)'}">${sgn(d)}</small>` : ''}</b></div>`).join('');
-  const dots = { diplo: powers().some(f => alive(f) && S.anger[f] >= TH0()) || Object.values(S.coal).some(Boolean) || S.gc, intel: spiesIdle() > 0, reform: !S.ref.cur && REF.some(x => !has(x.k) && techOpen(x) && S.gold >= x.c && (!x.need || x.need())), alerts: threats().some(t => t.eta <= 2) };
+  const dots = { diplo: powers().some(f => alive(f) && S.anger[f] >= TH0()) || Object.values(S.coal).some(Boolean) || S.gc, intel: spiesIdle() > 0 || mine().some(k => suspAt(k) && !hunterAt(k)), reform: !S.ref.cur && REF.some(x => !has(x.k) && techOpen(x) && S.gold >= x.c && (!x.need || x.need())), alerts: threats().some(t => t.eta <= 2) };
   $$('[data-pop]').forEach(b => { b.classList.toggle('on', POP === b.dataset.pop); const d = b.querySelector('.dot'); if (dots[b.dataset.pop] && !d) b.insertAdjacentHTML('beforeend', '<span class="dot"></span>'); else if (!dots[b.dataset.pop] && d) d.remove(); });
   renderMap(); infoPanel(); kingPanel(); powPanel();
   $('#recent').innerHTML = S.log.slice(0, 6).map(([m, c]) => `<div class="${c}">${m}</div>`).join('');
   if (S.sel !== LASTSEL) { LASTSEL = S.sel; if (S.sel) OPENBOX = 'info'; }
   applyAcc();
   const h = $('#hint'); if (MODE) { h.hidden = false; h.innerHTML = `<span>Marching from ${F[MODE].n}: tap a glowing fort${S.nodes[MODE].u.cav ? ' (blue rings: cavalry only, two roads)' : ''}</span><button class="btn" id="hc">Cancel</button>`; $('#hc').onclick = () => { MODE = null; render(); }; } else h.hidden = true;
-  ctxMenu(); renderPop(); flushPending();
+  ctxMenu(); renderPop(); flushPending(); if (typeof captiveModal === 'function') captiveModal();
   $('#game').classList.toggle('sheet', !!(POP || !$('#ctx').hidden));
 }
 function renderMap() {
@@ -95,6 +95,8 @@ function renderMap() {
     if (RESV) { const sp = special(id); if (sp.length) tok += `<g class="tok" transform="translate(0 41)">${sp.map((r, j) => `<g transform="translate(${(j - (sp.length - 1) / 2) * 30} 0)"><rect x="-14" y="-8" width="28" height="14" rx="4" fill="${RES[r].c}" stroke="#141c18"/><text y="3" fill="#141c18" style="font-size:10px">${RES[r].n.slice(0, 4)}</text></g>`).join('')}</g>`; }
     else if (n.o !== 'S') { const gg = n.g + (MPH.has(n.o) && v !== 2 ? tot(n) : 0); if (!(MPH.has(n.o) && v === 2 && !n.g)) tok += `<text class="g" y="40" text-anchor="middle">${v === 2 ? gg + ' men' : v === 1 ? '~' + Math.max(10, Math.round(gg / 10) * 10) : '?'}</text>`; }
     else if (n.mor < 35) tok += `<g class="tok" transform="translate(16 14)"><circle r="8" fill="#e6bd55" stroke="#141c18" stroke-width="1.5"/><text y="4" fill="#1d1208">!</text></g>`;
+    const sus = n.o === 'S' ? suspAt(id) : null, hw = n.o === 'S' ? hunterAt(id) : null;
+    const eye = sus || hw ? `<g class="tok" transform="translate(28 6)"><title>${hw ? 'Counter-spy on watch' : 'Unusual activity: ' + SYMPTOM[sus.k]}</title><circle r="8" fill="${hw ? '#e6bd55' : '#c04aa8'}" stroke="#141c18" stroke-width="1.5"/><path d="M-5 0 q5 -5 10 0 q-5 5 -10 0z" fill="#141c18"/><circle r="1.8" fill="${hw ? '#e6bd55' : '#f4d0ec'}"/></g>` : '';
     const spy = S.spies[id] ? '<g class="tok" transform="translate(-17 -17)"><circle r="8" fill="#141c18" stroke="#e6bd55" stroke-width="1.5"/><circle r="3" fill="#e6bd55"/></g>' : '';
     const ar = v ? armiesAt(id).map((a, j) => `<g class="tok" transform="translate(${-21 - j * 8} ${14 + j * 6})"><path d="M-12 -10 h24 v10 q0 10 -12 14 q-12 -4 -12 -14z" fill="${v === 2 ? FAC[a.f][1] : '#5a5f5a'}" stroke="${(a.fat || 0) >= 50 ? '#ffb366' : '#0c120e'}" stroke-width="1.5"/><text y="4" fill="#fff">${v === 2 ? men(a) : '?'}</text></g>`).join('') : '';
     const th = TH.filter(x => x.t === id).sort((a, b) => a.eta - b.eta)[0];
@@ -107,11 +109,11 @@ function renderMap() {
       if (hostileTo(id)) { const fg = armiesAt(id).reduce((x, y) => x + y.u.gun, 0); const pc = Math.round(winP(atkStr(u, src.hp, (src.fat || 0) + (two ? 22 : 12), true, fg, id), enemyDef(id)) * 100); odds = `<g class="tok" transform="translate(0 -33)"><rect x="-21" y="-10" width="42" height="18" rx="9" fill="${pc >= 60 ? '#2f7a45' : pc >= 30 ? '#a2742a' : '#9b3a2a'}" stroke="#0c120e"/><text y="4" fill="#fff">${two ? ' ' : ''}${pc}%</text>${two ? '<text x="-13" y="4" fill="#fff">2</text>' : ''}</g>`; }
       else odds = `<g class="tok" transform="translate(0 -33)"><rect x="-15" y="-10" width="30" height="18" rx="9" fill="${two ? '#3a5a8a' : '#4a6a52'}" stroke="#0c120e"/><text y="4" fill="#fff">${two ? '2' : '→'}</text></g>`;
     }
-    return `<g class="node" data-f="${id}" transform="translate(${f.x} ${f.y})" tabindex="0" role="button" aria-label="${f.n}, ${FAC[n.o][0]}"><rect x="-26" y="-22" width="52" height="56" rx="10" fill="transparent"/>${ring}${S.sel === id || MODE === id ? '<circle class="sel far" r="17"/>' : ''}${walls}<g class="far"><circle r="12" fill="${col}" stroke="#0c120e" stroke-width="2"/>${glyph}</g><text y="28" text-anchor="middle">${f.n}</text>${tok}${ar}${spy}${warn}${odds}</g>`;
+    return `<g class="node" data-f="${id}" transform="translate(${f.x} ${f.y})" tabindex="0" role="button" aria-label="${f.n}, ${FAC[n.o][0]}"><rect x="-26" y="-22" width="52" height="56" rx="10" fill="transparent"/>${ring}${S.sel === id || MODE === id ? '<circle class="sel far" r="17"/>' : ''}${walls}<g class="far"><circle r="12" fill="${col}" stroke="#0c120e" stroke-width="2"/>${glyph}</g><text y="28" text-anchor="middle">${f.n}</text>${tok}${ar}${spy}${eye}${warn}${odds}</g>`;
   }).join('');
   renderForts();
   $$('.node').forEach(el => { const go = e => { if (e) e.stopPropagation(); if (DRAG) return; clickNode(el.dataset.f); }; el.onclick = go; el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); clickNode(el.dataset.f); } }; });
-  $('#legend').innerHTML = Object.entries(FAC).map(([k, v]) => `<span class="${S.dead[k] ? 'dead' : ''}"><i style="background:${v[1]}"></i>${v[0]}</span>`).join('') + '<button data-lg>Key</button><span class="lgt">Zoom in (or tap View) to see each fort up close · Tag in your colour: your troops (dim = resting), bar = health, red edge = tired · ⚠n: enemy arrives in n seasons · ! = unrest · dotted orange = siege · Res: regional resources</span>';
+  $('#legend').innerHTML = Object.entries(FAC).map(([k, v]) => `<span class="${S.dead[k] ? 'dead' : ''}"><i style="background:${v[1]}"></i>${v[0]}</span>`).join('') + '<button data-lg>Key</button><span class="lgt">Zoom in (or tap View) to see each fort up close · Tag in your colour: your troops (dim = resting), bar = health, red edge = tired · ⚠n: enemy arrives in n seasons · ! = unrest · pink eye = unusual activity (a spy?), gold eye = your counter-spy · dotted orange = siege · Res: regional resources</span>';
   const lb = $('#legend [data-lg]'); if (lb) lb.onclick = e => { e.stopPropagation(); $('#legend').classList.toggle('shut'); lb.textContent = $('#legend').classList.contains('shut') ? 'Key' : 'Hide key'; };
   if (lb && !$('#legend').classList.contains('shut')) lb.textContent = 'Hide key';
 }
@@ -128,6 +130,14 @@ function intelLine(id) {
   if (v === 1) return `Rumours: roughly ${Math.max(10, Math.round(n.g / 10) * 10)} men${ar.length ? ', and an army nearby' : ''}.`;
   return 'Out of sight.';
 }
+/* the counter-espionage part of your own fort's card; always=true shows the offer even with nothing reported */
+function spyCard(id, always) {
+  const sus = suspAt(id), hg = hunterAt(id); if (!sus && !hg && !always) return '';
+  let h = sus ? `<p class="cs" style="color:#e29ad0">Unusual activity (${whenOf(sus.t)}): ${SYMPTOM[sus.k]}.</p>` : '';
+  if (hg) h += `<div class="rr"><span>Counter-spy ${esc(hg.name)} keeps watch<small>Skill ${hg.skill} · until ${whenOf(hg.until)} · searches each season; a watchtower and a fresh report help</small></span><button class="btn sm" data-c="unhunt">Recall</button></div>`;
+  else { const idle = spiesIdle(), dis = idle < 1 || S.gold < HUNT_COST; h += `<div class="rr"><span>Deploy a counter-spy<small>${HUNT_COST} hon · one of your agents searches this fort now and each season for ${HUNT_LEN} seasons${idle < 1 ? ' · no idle agent (hire one under Spies)' : ''}</small></span><button class="btn sm ${sus ? 'pri' : ''}" data-c="hunt" ${dis ? 'disabled' : ''}>Deploy</button></div>`; }
+  return h;
+}
 function ctxMenu() {
   const c = $('#ctx'); if (!S.sel || MODE) { c.hidden = true; return; }
   const id = S.sel, f = F[id], n = S.nodes[id];
@@ -140,22 +150,24 @@ function ctxMenu() {
       h += `<p class="cs">${tot(n) ? `${compU(nodeU(n))}. Health ${avgHp(n)}%, fatigue ${Math.round(n.fat || 0)}.` : 'No troops here.'} Morale <span class="meter"><b style="width:${n.mor}%;background:${n.mor >= 60 ? 'var(--ok)' : n.mor >= 35 ? 'var(--gold)' : 'var(--red)'}"></b></span> ${n.mor}</p>`;
       h += `<div class="cb"><button class="btn sm pri" data-c="march" ${ready ? '' : 'disabled'}>${ready ? `March / attack (${ready} ready)` : 'All troops resting'}</button></div>`;
       if (n.u.gun) { const tg = ADJ[id].filter(k => hostileTo(k)); if (tg.length) h += `<p class="cs">Cannon in range:</p><div class="cb">${tg.map(k => `<button class="btn sm" data-bomb="${k}">Bombard ${F[k].n}</button>`).join('')}</div>`; }
+      h += spyCard(id, false);
       const sg = Object.entries(S.sieges).filter(([, fr]) => fr === id); if (sg.length) h += `<p class="cs" style="color:var(--saf2)">Besieging ${sg.map(([t]) => F[t].n).join(', ')}.</p>`;
     }
     if (sub === 'rec') h += UN.map(x => { const cp = x.cap(n, id), left = cp - n.rec[x.k], c = unitCost(x.k), miss = missing(c); return `<div class="rr"><span>${x.n}<small>${cp ? `${n.rec[x.k]}/${cp} this season · ` : ''}<b style="color:${miss.length ? 'var(--red)' : 'var(--gold)'}">${costTxt(c)}</b>${miss.length ? ` (need ${miss.join(', ')})` : ''}${cp ? '' : ' · ' + x.rq}<br>${x.tip}</small></span><button class="btn sm" data-u="${x.k}" ${!cp || left < x.per || miss.length ? 'disabled' : ''}>+${x.per}</button></div>`; }).join('') + '<p class="cs">Recruits rest one season before they can march.</p>';
     if (sub === 'bld') h += BLD.filter(x => !x.coast || f.coast).map(x => { const L = n.lv[x.k] || 0, c = L < x.max ? buildCost(x.k, L) : null, miss = c ? missing(c) : []; return `<div class="rr"><span>${x.n} <span class="lv">${'◆'.repeat(L)}${'◇'.repeat(x.max - L)}</span><small>${x.d}${c ? `<br><b style="color:${miss.length ? 'var(--red)' : 'var(--gold)'}">${costTxt(c)}</b>${miss.length ? ` (need ${miss.join(', ')})` : ''}` : ''}</small></span>${c ? `<button class="btn sm" data-b="${x.k}" ${miss.length || n.built === S.turn ? 'disabled' : ''}>Build</button>` : '<span class="inc">Max</span>'}</div>`; }).join('') + (n.built === S.turn ? '<p class="cs">One project per fort per season.</p>' : '');
     if (sub === 'gov') {
+      h += spyCard(id, true);
       const done = n.gov === S.turn;
       h += `<p class="cs">Morale ${n.mor}. Below 40 the fort yields half its hon; below 25 the people may rise up unless a strong garrison holds them down. Morale drifts toward kingdom loyalty (${S.loy}); a garrison of 20+ helps, an empty fort hurts, high taxes hurt.</p>`;
       h += [['fest', 'Hold a festival', '+12 morale · 25 hon', S.gold < 25], ['patrol', 'Patrol the villages', '+10 morale · uses all ready troops here this season', sumU(n.u) < 10], ['remit', 'Remit taxes for a season', '+10 morale · this fort yields nothing next season', false]].map(([k, l, d, dis]) => `<div class="rr"><span>${l}<small>${d}</small></span><button class="btn sm" data-g="${k}" ${done || dis ? 'disabled' : ''}>Do it</button></div>`).join('') + (done ? '<p class="cs">One governing act per fort per season.</p>' : '');
     }
   } else {
     const hostile = hostileTo(id);
-    const src = hostile ? ADJ[id].filter(k => sumU(S.nodes[k].u) > 0 && (S.nodes[k].o === 'S' || tot(S.nodes[k]) > 0)) : [];
-    const cavSrc = hostile ? Object.keys(S.nodes).filter(k => S.nodes[k].u.cav > 0 && !src.includes(k) && targets(k).two.includes(id)) : [];
+    const src = hostile ? ADJ[id].filter(k => sumU(S.nodes[k].u) > 0 && yours(k)) : [];
+    const cavSrc = hostile ? Object.keys(S.nodes).filter(k => S.nodes[k].u.cav > 0 && yours(k) && !src.includes(k) && targets(k).two.includes(id)) : [];
     h += `<p class="cs">${intelLine(id)}</p>`;
     if (src.length || cavSrc.length) h += `<div class="cb">${src.map(k => `<button class="btn sm pri" data-atk="${k}">Attack from ${F[k].n}</button>`).join('')}${cavSrc.map(k => `<button class="btn sm" data-ride="${k}">Cavalry ride from ${F[k].n}</button>`).join('')}</div>`;
-    const guns = hostile ? ADJ[id].filter(k => S.nodes[k].u.gun > 0) : []; if (guns.length) h += `<div class="cb">${guns.map(k => `<button class="btn sm" data-bfrom="${k}">Bombard from ${F[k].n}</button>`).join('')}</div>`;
+    const guns = hostile ? ADJ[id].filter(k => S.nodes[k].u.gun > 0 && yours(k)) : []; if (guns.length) h += `<div class="cb">${guns.map(k => `<button class="btn sm" data-bfrom="${k}">Bombard from ${F[k].n}</button>`).join('')}</div>`;
     if (hostile) { const sieg = S.sieges[id]; const can = ADJ[id].filter(k => tot(S.nodes[k]) > 0 && (S.nodes[k].o === 'S')); if (sieg) h += `<div class="cb"><button class="btn sm" data-siege="${sieg}">Lift the siege (from ${F[sieg].n})</button></div>`; else if (can.length) h += `<div class="cb">${can.map(k => `<button class="btn sm" data-siege="${k}">Besiege from ${F[k].n}</button>`).join('')}</div>`; }
     h += `<div class="cb">${S.spies[id] ? '' : `<button class="btn sm" data-c="spy" ${spiesIdle() < 1 ? 'disabled' : ''}>${spiesIdle() < 1 ? 'No idle spy' : 'Send spy'}</button>`}${n.o === 'N' && ADJ[id].some(k => S.nodes[k].o === 'S') ? `<button class="btn sm" data-c="win" ${envoyLeft() < 1 || S.gold < 60 || S.anger.L >= 50 ? 'disabled' : ''}>Win over its lord (60 hon, an envoy)</button>` : ''}</div>`;
     if (hostile && !src.length && !cavSrc.length && !guns.length) h += '<p class="cs">None of your ready troops can reach it this season.</p>';
@@ -165,7 +177,7 @@ function ctxMenu() {
   }
   c.innerHTML = h; c.hidden = false; placeCtx();
   const on = (sel, fn) => c.querySelectorAll(sel).forEach(b => b.onclick = e => { e.stopPropagation(); fn(b); });
-  on('[data-c]', b => { const a = b.dataset.c; if (a === 'look') { lookAt(id); return; } if (a === 'close') { S.sel = null; SUB = null; } else if (a === 'march') { MODE = id; SUB = null; } else if (a === 'spy') sendAgent(id); else if (a === 'win') { S.gold -= 60; S.envoyN++; const g0 = n.g; n.o = 'S'; n.g = 0; n.mor = 55; addTroops(n, { inf: Math.round(g0 / 2) }); S.anger.L = Math.max(0, S.anger.L - 5); log(`The lord of ${f.n} joins you, bringing ${Math.round(g0 / 2)} men.`, 'g'); checkPowers(); } after(); });
+  on('[data-c]', b => { const a = b.dataset.c; if (a === 'look') { lookAt(id); return; } if (a === 'close') { S.sel = null; SUB = null; } else if (a === 'march') { MODE = id; SUB = null; } else if (a === 'spy') sendAgent(id); else if (a === 'hunt') deployHunter(id); else if (a === 'unhunt') { const hg = hunterAt(id); if (hg) { log(`${hg.name} ends his watch in ${f.n}.`); recallHunter(hg); } } else if (a === 'win') { S.gold -= 60; S.envoyN++; const g0 = n.g; n.o = 'S'; n.g = 0; n.mor = 55; addTroops(n, { inf: Math.round(g0 / 2) }); S.anger.L = Math.max(0, S.anger.L - 5); log(`The lord of ${f.n} joins you, bringing ${Math.round(g0 / 2)} men.`, 'g'); checkPowers(); } after(); });
   on('[data-tab]', b => { SUB = b.dataset.tab; after(); });
   on('[data-atk]', b => moveDialog(b.dataset.atk, id, false));
   on('[data-ride]', b => moveDialog(b.dataset.ride, id, true));
@@ -270,7 +282,11 @@ function renderPop() {
   } else if (POP === 'intel') {
     t = 'Spy network'; const cost = has('spyschool') ? 25 : 40;
     h = secs([['ag', 'Agents', `<div class="dr"><span>${spiesIdle()} idle of ${S.agents.length} agents<br><small>Up to 4. Tap an enemy fort to send one in; once inside, its card offers missions.</small></span><button class="btn sm" data-hire ${S.gold < cost || S.agents.length >= 4 ? 'disabled' : ''}>Hire (${cost})</button></div>` +
-      S.agents.map(a => `<div class="dr"><span><b>${a.name}</b><br><small>Loyalty ${a.loy} · Skill ${a.skill} · ${a.at ? `in ${F[a.at].n} until ${whenOf(a.until)}` : 'idle'}</small></span>${a.at ? `<span><button class="btn sm" data-go="${a.at}">Show</button> <button class="btn sm" data-recall="${a.id}">Recall</button></span>` : ''}</div>`).join(''), true, `${spiesIdle()} idle`],
+      S.agents.map(a => `<div class="dr"><span><b>${a.name}</b><br><small>Loyalty ${a.loy} · Skill ${a.skill} · ${a.at ? `${a.hunt ? 'counter-spy in' : 'in'} ${F[a.at].n} until ${whenOf(a.until)}` : 'idle'}</small></span>${a.at ? `<span><button class="btn sm" data-go="${a.at}">Show</button> <button class="btn sm" data-recall="${a.id}">Recall</button></span>` : ''}</div>`).join(''), true, `${spiesIdle()} idle`],
+      ['cs', 'Counter-espionage', (() => { const rep = mine().filter(k => suspAt(k)), hs = S.agents.filter(a => a.hunt);
+        return (rep.length ? rep.map(k => `<div class="dr"><span><b style="color:#e29ad0">${F[k].n}</b><br><small>${SYMPTOM[suspAt(k).k]} · ${whenOf(suspAt(k).t)}${hunterAt(k) ? ' · counter-spy on watch' : ''}</small></span><button class="btn sm" data-go="${k}">Show</button></div>`).join('') : '<p class="inc">No unusual activity reported in your forts.</p>')
+          + (hs.length ? `<p class="inc">On watch: ${hs.map(a => `${esc(a.name)} in ${F[a.at].n}`).join(', ')}.</p>` : '')
+          + `<p class="inc">Rival spies hide in your forts, especially when their master is angry. Fires, crumbling walls, rumours and missing gold are signs of one. Open the fort and deploy a counter-spy (${HUNT_COST} hon, uses an idle agent). A caught spy can be interrogated, turned, ransomed or executed.</p>`; })(), true, (() => { const r = mine().filter(k => suspAt(k)).length; return r ? `${r} report${r > 1 ? 's' : ''}` : ''; })()],
       ['how', 'How spying works', '<p class="inc" style="margin-top:6px">Skill raises success and lowers the chance of capture, and grows with each success. A captured agent with low loyalty may confess who sent him. Send agents by tapping an enemy fort on the map.</p>', true]]);
   } else if (POP === 'reform') {
     t = 'Tech tree'; const r = S.ref, sel = REF.find(x => x.k === TECHSEL);
@@ -309,7 +325,7 @@ function renderPop() {
  on('[data-ocan]', b => cancelOrder(+b.dataset.ocan, 'cancelled')); on('[data-tax]', b => { S.tax = +b.dataset.tax; }); on('[data-sell]', () => { S.grain -= 50; S.gold += 30; }); on('[data-buy]', () => { S.gold -= 40; S.grain += 40; });
   on('[data-env]', b => sendEnvoy(b.dataset.env)); on('[data-al]', b => { const [g, x] = b.dataset.al.split(':'); signAlliance(g, x); }); on('[data-alend]', b => endAlliance(b.dataset.alend, 'you ended it')); on('[data-tr]', b => { const [f, l] = b.dataset.tr.split(':'); if (+l === 0) breakTreaty(f, false); else signTreaty(f, +l); });
   on('[data-hire]', () => { S.gold -= has('spyschool') ? 25 : 40; const ag = newAgent(); S.agents.push(ag); log(`${ag.name} joins your spy network.`); });
-  on('[data-recall]', b => { const ag = S.agents.find(a => a.id === +b.dataset.recall); if (ag) { log(`${ag.name} is recalled from ${F[ag.at].n}.`); recallAgent(ag); } });
+  on('[data-recall]', b => { const ag = S.agents.find(a => a.id === +b.dataset.recall); if (ag) { log(`${ag.name} is recalled from ${F[ag.at].n}.`); if (ag.hunt) recallHunter(ag); else recallAgent(ag); } });
   on('[data-go]', b => { POP = null; S.sel = b.dataset.go; centreOn(b.dataset.go); });
   on('[data-ts]', b => { TECHSEL = b.dataset.ts; });
   on('[data-r]', b => { const x = REF.find(z => z.k === b.dataset.r); S.gold -= x.c; S.ref.cur = x.k; S.ref.left = x.t; log(`Research begun: ${x.n}.`); });
@@ -319,7 +335,7 @@ function centreOn(id) { const f = F[id]; VB.x = f.x - VB.w / 2; VB.y = f.y - VB.
 
 /* ---------- dialogs ---------- */
 function modal(html, btns) { const b = $('#mbox'); b.innerHTML = html + (btns ? `<div class="mbtns">${btns.map((x, i) => `<button class="btn ${x[2] || ''}" data-mb="${i}">${x[0]}</button>`).join('')}</div>` : ''); b.querySelectorAll('[data-mb]').forEach(el => el.onclick = () => btns[+el.dataset.mb][1]()); $('#modal').hidden = false; b.scrollTop = 0; }
-function closeM() { $('#modal').hidden = true; flushPending(); }
+function closeM() { $('#modal').hidden = true; flushPending(); if ($('#modal').hidden && S && typeof captiveModal === 'function') captiveModal(); }
 function moveDialog(from, to, fast) {
   const a = S.nodes[from], b = S.nodes[to], hostile = hostileTo(to), guest = b.o !== 'S' && !hostile, sea = isSea(from, to);
   const foeGuns = hostile ? armiesAt(to).reduce((x, y) => x + y.u.gun, 0) : 0, cost = (fast ? 22 : sea ? 18 : 12) + (monsoon() ? 8 : 0);
@@ -351,5 +367,6 @@ function howTo() {
   <li><b>Sea lanes</b> need warships: one per 15 men carried.</li>
   <li><b>Fort morale.</b> Conquered forts resent you. Below 25 the people can overthrow your governor unless a strong garrison holds. Use the Govern tab.</li>
   <li><b>Powers</b> grow angry when attacked, and border friction slowly angers neighbours. Past ${TH0()} they counter-attack; past ${TH1()} it is war (thresholds depend on difficulty). If one power grows too strong, ally with its rivals in Diplomacy; if you grow too strong, a grand coalition forms against you. Envoys and treaties calm them; enemies may ally against you. A power that loses its last fort is destroyed; losing its capital splinters it.</li>
-  <li><b>Spies</b> work inside enemy forts: sabotage, desertion, stolen war plans. A captured spy may confess.</li></ol>`, [['Got it', closeM, 'pri']]);
+  <li><b>Spies</b> work inside enemy forts: sabotage, desertion, stolen war plans. A captured spy may confess.</li>
+  <li><b>Enemy spies</b> hide in your forts too, more often when their master is angry. A pink eye on a fort means unusual activity: open the fort and deploy a counter-spy. Interrogate, turn, ransom or execute whoever he catches.</li></ol>`, [['Got it', closeM, 'pri']]);
 }

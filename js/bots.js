@@ -27,6 +27,13 @@
     },
     smart() {
       S.tax = S.loy < 40 ? 0 : 1;
+      // counter-espionage: hire an agent if none, hunt where unusual activity is reported, and deal with captives
+      if (typeof suspAt === 'function') {
+        const rep = mine().filter(k => suspAt(k) && !hunterAt(k));
+        if (rep.length && !spiesIdle() && S.agents.length < 4 && S.gold >= 60) { const c = has('spyschool') ? 25 : 40; S.gold -= c; S.agents.push(newAgent()); }
+        for (const k of rep) if (spiesIdle() && S.gold >= 40) deployHunter(k);
+        while (S.captives && S.captives.length) { const c = S.captives[0]; captiveDo(c, c.loy < 60 && !c.known ? 'ask' : S.gold < 80 ? 'ransom' : 'turn'); }
+      }
       const TH = threats(), hot = new Set(TH.filter(t => t.eta <= 2).map(t => t.t));
       for (const k of mine()) { const n = S.nodes[k]; if (n.mor < 40 && S.gold > 60) govern(k, 'fest'); else if (n.mor < 30) govern(k, 'remit'); }
       for (const f of powers()) if (f !== 'L' && alive(f) && S.anger[f] >= TH0() - 12 && envoyLeft() > 0 && S.gold >= 70) sendEnvoy(f);

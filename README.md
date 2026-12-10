@@ -170,3 +170,11 @@ Ideas for next maps: the Delhi Sultanate, Vijayanagara, the Ahoms, Ranjit Singh'
 - Fixed (online): a turn arriving while your device was sending could leave your screen out of date; a failed send could count income twice on retry; during a bot's send your screen showed the bot's realm.
 - `tools/sim_sync.py` checks those sync cases.
 
+## v6.5: counter-espionage
+- Computer rivals now slip spies into your forts, more often when they are angry (from season 4, never during the tutorial, at most 3 at a time). A hidden spy burns grain, weakens walls, stirs rumours or steals from the treasury, and each of those shows as **unusual activity**: a pink eye on the fort, a log line, and a report under Spies → Counter-espionage. A watchtower helps notice a quiet spy.
+- Open the fort (Orders or Govern) and **deploy a counter-spy**: 15 hon and one idle agent, searching at once and each season for 3 seasons (a gold eye shows him). Catch chances rise with his skill, a watchtower, the Spy network tech and a fresh report.
+- A caught spy is yours to decide on your turn: **interrogate** (he may name his master and their army plans, or die silent), **turn** him (double agent: their next army is delayed and you see their plans, or he escapes), **ransom** him back for gold, or **execute** him (+2 loyalty).
+- Online, another player's agent in your fort shows the same signs and can be caught the same way; his master learns his fate on their turn (and pays any ransom). A turned agent's missions quietly come to nothing.
+- Fixed (online): selecting an enemy fort offered "Attack / Cavalry ride / Bombard from" forts held by other players; the game now refuses such orders too.
+- Balance re-checked with rival spies in play (`tools/balance-latest.txt`): win rates moved only within trial noise. `tools/sim_spies.py` tests the feature.
+
