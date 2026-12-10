@@ -184,3 +184,12 @@ Ideas for next maps: the Delhi Sultanate, Vijayanagara, the Ahoms, Ranjit Singh'
 - `tools/check_numbers.py` plays every map, side, game type and difficulty and stops at the first unreadable number.
 - Known: with armies fighting properly, the big maps are now easy for skilled play (smart bot 75–100% on most levels) and hard for careless play; they need re-tuning (see `tools/balance-latest.txt`).
 
+## v6.7: big maps rebalanced
+- India 1707, Asia 1526 and World 1750 now play at the same difficulty as the original three maps. Each map can adjust every difficulty level per game type (`js/scenarios/tuning.js`: rival army size, pressure from stronger neighbours, how fast rivals anger, and the anger needed for war).
+- Smart-bot win rate, averaged over the maps (storyline Easy/Normal/Hard/Brutal; open world the same):
+  - original maps: 75/58/33/8 and 100/92/67/17
+  - big maps before tuning: 100/100/50/33 and 100/100/100/75
+  - big maps now: 100/83/33/0 and 100/100/50/17
+- Weaker bots (passive, aggressive) lose about as often as on the original maps. Single maps vary from run to run, as they do on the originals.
+- `tools/tune.py` runs quick trials with trial adjustments for one map.
+

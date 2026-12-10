@@ -154,7 +154,7 @@ function fairStart() {
     const n = S.nodes[id], f = own[id], isCap = caps[f] === id;
     n.u = Z(); n.t = Z(); n.hp = H(); n.mor = 60; n.lv.walls = isCap ? 2 : 1;
     if (f === 'S') { n.o = 'S'; n.g = 0; Object.assign(n.u, isCap ? FAIR.cap : FAIR.fort); }
-    else { n.o = f || 'N'; n.g = Math.round((f ? (isCap ? FAIR.capG : FAIR.fortG) : FAIR.chiefG) * DIFF[S.cfg.diff].army); }
+    else { n.o = f || 'N'; n.g = Math.round((f ? (isCap ? FAIR.capG : FAIR.fortG) : FAIR.chiefG) * D_().army); }
     n.cap = Math.round(n.g * 1.3);
   }
   for (const f of POWKEYS) S.anger[f] = 25;
@@ -177,7 +177,12 @@ const defMul = id => 1 + (F[id].t === 'c' ? 0 : F[id].t === 'p' ? .5 : .3) + S.n
 const ships = () => mine().reduce((a, k) => a + S.nodes[k].lv.dock * (has('shipwrights') ? 5 : 3), 0);
 const armiesAt = id => S.armies.filter(a => a.at === id);
 const hostileTo = id => { const n = S.nodes[id]; return n.o !== 'S' && !(S.treaty[AK[n.o]] === 2); };
-const D_ = () => DIFF[S.cfg.diff];
+/* the difficulty level, with any adjustment this map makes for this game type (js/scenarios/tuning.js) */
+const D_ = () => {
+  const d = DIFF[S.cfg.diff], t = SC && SC.diffAdj && SC.diffAdj[S.cfg.world === 'open' ? 'open' : 'story'], k = t && t[S.cfg.diff];
+  if (!k) return d;
+  return Object.assign({}, d, { army: d.army * (k.army ?? 1), opp: d.opp + (k.opp ?? 0), ang: d.ang * (k.ang ?? 1), th: d.th.map(x => x - (k.th ?? 0)), thH: d.thH.map(x => x - (k.th ?? 0)) });
+};
 const THS = () => S.cfg.world === 'open' ? D_().th : D_().thH;
 const TH0 = () => THS()[0], TH1 = () => THS()[1], CALM = () => THS()[0] - 10;
 

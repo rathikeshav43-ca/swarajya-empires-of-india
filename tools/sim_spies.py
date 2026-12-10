@@ -77,7 +77,8 @@ with sync_playwright() as p:
     B = page('bob'); B.evaluate(f"MP.join('{code}','M')"); B.wait_for_timeout(1200)
     A.evaluate("MP._start(false)"); A.wait_for_timeout(2000)
     A.click('#endBtn'); A.wait_for_timeout(2500)   # Alice ends; Bob to play
-    target = B.evaluate("(()=>{ const k = Object.keys(S.nodes).find(k => MPH.has(S.nodes[k].o)); sendAgent(k); return k; })()")
+    # a fort without strong walls, so the routine guard check (8% a season behind walls of 2+) cannot catch him first
+    target = B.evaluate("(()=>{ const ks = Object.keys(S.nodes).filter(k => MPH.has(S.nodes[k].o)); const k = ks.find(k => S.nodes[k].lv.walls < 2) || ks[0]; S.nodes[k].lv.walls = Math.min(S.nodes[k].lv.walls, 1); sendAgent(k); return k; })()")
     check(B.evaluate("S.ops.length") == 1, 'Bob’s agent in Alice’s fort is listed in the shared game')
     B.evaluate(f"(()=>{{ const r = Math.random, seq = [0.01]; Math.random = () => seq.length ? seq.shift() : 0.99; try {{ runMission('{target}', 'stores'); }} finally {{ Math.random = r; }} }})()")
     check(B.evaluate("S.agents.some(a => a.at)") , 'his mission succeeds and he is not caught (luck rigged)')
