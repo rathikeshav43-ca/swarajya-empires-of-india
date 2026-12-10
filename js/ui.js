@@ -35,14 +35,33 @@ function initPanZoom() {
 }
 
 /* ---------- static layers ---------- */
+/* the map's border, drawn like the margin of a miniature painting */
+function frameArt([x, y, w, h], title) {
+  const M = 4000, b = Math.max(12, Math.min(w, h) * .028), u = b / 12, f = v => (+v).toFixed(1);
+  const motif = `<pattern id="fpat" patternUnits="userSpaceOnUse" width="${f(b * 1.6)}" height="${f(b * 1.6)}"><rect width="${f(b * 1.6)}" height="${f(b * 1.6)}" fill="#5a1d1b"/><path d="M${f(b * .8)} ${f(b * .18)}L${f(b * 1.18)} ${f(b * .8)}L${f(b * .8)} ${f(b * 1.42)}L${f(b * .42)} ${f(b * .8)}Z" fill="none" stroke="#c9a14a" stroke-width="${f(u * .8)}"/><circle cx="${f(b * .8)}" cy="${f(b * .8)}" r="${f(u * 1.6)}" fill="#e3c06a"/><path d="M0 ${f(b * .8)}q${f(b * .2)} ${f(-b * .3)} ${f(b * .4)} 0q${f(-b * .2)} ${f(b * .3)} ${f(-b * .4)} 0M${f(b * 1.6)} ${f(b * .8)}q${f(-b * .2)} ${f(-b * .3)} ${f(-b * .4)} 0q${f(b * .2)} ${f(b * .3)} ${f(b * .4)} 0" fill="#3e7a4a" stroke="#c9a14a" stroke-width="${f(u * .4)}"/></pattern>`;
+  const rect = (d, attrs) => `<rect x="${f(x - d)}" y="${f(y - d)}" width="${f(w + 2 * d)}" height="${f(h + 2 * d)}" ${attrs}/>`;
+  const rosette = (cx, cy) => { let p = ''; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; p += `<ellipse cx="${f(cx + Math.cos(a) * b * .42)}" cy="${f(cy + Math.sin(a) * b * .42)}" rx="${f(b * .3)}" ry="${f(b * .14)}" transform="rotate(${i * 45} ${f(cx + Math.cos(a) * b * .42)} ${f(cy + Math.sin(a) * b * .42)})" fill="#d9b55e" stroke="#4a1a17" stroke-width="${f(u * .5)}"/>`; } return `<circle cx="${f(cx)}" cy="${f(cy)}" r="${f(b * .95)}" fill="#3a1412" stroke="#e3c06a" stroke-width="${f(u)}"/>${p}<circle cx="${f(cx)}" cy="${f(cy)}" r="${f(b * .2)}" fill="#b23a2a" stroke="#e3c06a" stroke-width="${f(u * .5)}"/>`; };
+  const tw = Math.min(w * .5, Math.max(b * 9, title.length * b * .62)), tx = x + w / 2;
+  return `<defs>${motif}</defs><path fill-rule="evenodd" fill="#0b110e" d="M${x - M} ${y - M}h${w + 2 * M}v${h + 2 * M}h${-w - 2 * M}z M${f(x - b)} ${f(y - b)}v${f(h + 2 * b)}h${f(w + 2 * b)}v${f(-h - 2 * b)}z"/>`
+    + `<path fill-rule="evenodd" fill="url(#fpat)" d="M${f(x - b)} ${f(y - b)}h${f(w + 2 * b)}v${f(h + 2 * b)}h${f(-w - 2 * b)}z M${x} ${y}v${h}h${w}v${-h}z"/>`
+    + rect(b, `fill="none" stroke="#e3c06a" stroke-width="${f(u * 1.6)}"`) + rect(b - u * 2.2, `fill="none" stroke="#e3c06a" stroke-width="${f(u * .5)}" opacity=".8"`)
+    + rect(u * 2.2, `fill="none" stroke="#e3c06a" stroke-width="${f(u * .5)}" opacity=".8"`) + rect(0, `fill="none" stroke="#e3c06a" stroke-width="${f(u * 1.4)}"`)
+    + [[x - b / 2, y - b / 2], [x + w + b / 2, y - b / 2], [x - b / 2, y + h + b / 2], [x + w + b / 2, y + h + b / 2]].map(([a, c]) => rosette(a, c)).join('')
+    + `<path d="M${f(tx - tw / 2)} ${f(y - b / 2)}l${f(b * .7)} ${f(-b * .62)}h${f(tw - b * 1.4)}l${f(b * .7)} ${f(b * .62)}l${f(-b * .7)} ${f(b * .62)}h${f(-tw + b * 1.4)}z" fill="#3a1412" stroke="#e3c06a" stroke-width="${f(u)}"/>`
+    + `<text x="${f(tx)}" y="${f(y - b / 2 + b * .26)}" text-anchor="middle" font-family="Rozha One, Georgia, serif" font-size="${f(b * .78)}" fill="#f0d68a" letter-spacing="${f(u * .8)}">${title.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`;
+}
+/* soft washes of each realm's colour around the forts it holds */
+function drawTerr() {
+  const el = $('#terr'); if (!el) return;
+  const owners = [...new Set(Object.values(S.nodes).map(n => n.o))];
+  const defs = owners.map(o => `<radialGradient id="tw-${o}"><stop offset="0" stop-color="${FAC[o][1]}" stop-opacity=".42"/><stop offset=".6" stop-color="${FAC[o][1]}" stop-opacity=".22"/><stop offset="1" stop-color="${FAC[o][1]}" stop-opacity="0"/></radialGradient>`).join('');
+  el.innerHTML = `<defs>${defs}</defs>` + Object.keys(F).map(id => { const n = S.nodes[id], d = ADJ[id].map(k => Math.hypot(F[k].x - F[id].x, F[k].y - F[id].y)); const r = Math.min(90, Math.max(26, (d.length ? Math.min(...d) : 60) * .72)); return `<circle cx="${F[id].x}" cy="${F[id].y}" r="${r.toFixed(0)}" fill="url(#tw-${n.o})"/>`; }).join('');
+}
 function drawStatic() {
   const m = $('#mapw'); m.style.setProperty('--landc', SC.land); m.style.setProperty('--seac', SC.sea);
   const REL = TR.get(SC);
-  $('#bgL').innerHTML = `<rect x="${SC.view[0] - 2000}" y="${SC.view[1] - 2000}" width="${SC.view[2] + 4000}" height="${SC.view[3] + 4000}" class="${SC.seaLanes.length ? 'sea' : 'land'}"/><rect x="${SC.view[0]}" y="${SC.view[1]}" width="${SC.view[2]}" height="${SC.view[3]}" class="land"/>${REL ? REL.base + `<image href="${REL.img}" x="${SC.view[0]}" y="${SC.view[1]}" width="${SC.view[2]}" height="${SC.view[3]}" preserveAspectRatio="none"/>` + REL.overlay + REL.glyph : SC.bg}`;
-  { const [x, y, w, h] = SC.view, M = 4000;
-    $('#frame').innerHTML = `<path fill-rule="evenodd" fill="#0b110e" opacity=".9" d="M${x - M} ${y - M}h${w + 2 * M}v${h + 2 * M}h${-w - 2 * M}z M${x} ${y}v${h}h${w}v${-h}z"/>`
-      + [10, 6, 3].map((d, i) => `<rect x="${x - d}" y="${y - d}" width="${w + 2 * d}" height="${h + 2 * d}" fill="none" stroke="#000" stroke-opacity="${[.12, .2, .3][i]}" stroke-width="${d}"/>`).join('')
-      + `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="#b89a5a" stroke-width="2.5"/><rect x="${x - 7}" y="${y - 7}" width="${w + 14}" height="${h + 14}" fill="none" stroke="#6e5a34" stroke-width="1.5"/>`; }
+  $('#bgL').innerHTML = `<rect x="${SC.view[0] - 2000}" y="${SC.view[1] - 2000}" width="${SC.view[2] + 4000}" height="${SC.view[3] + 4000}" class="${SC.seaLanes.length ? 'sea' : 'land'}"/><rect x="${SC.view[0]}" y="${SC.view[1]}" width="${SC.view[2]}" height="${SC.view[3]}" class="land"/>${REL ? REL.base + `<image href="${REL.img}" x="${SC.view[0]}" y="${SC.view[1]}" width="${SC.view[2]}" height="${SC.view[3]}" preserveAspectRatio="none"/>` + REL.overlay + `<image href="${REL.glyphImg}" x="${SC.view[0]}" y="${SC.view[1]}" width="${SC.view[2]}" height="${SC.view[3]}"/>` : SC.bg}`;
+  $('#frame').innerHTML = frameArt(SC.view, SC.title);
   $('#roads').innerHTML = ROADS.map(([a, b]) => `<line class="road" x1="${F[a].x}" y1="${F[a].y}" x2="${F[b].x}" y2="${F[b].y}"/>`).join('') + SEAR.map(([a, b]) => `<line class="searoad" x1="${F[a].x}" y1="${F[a].y}" x2="${F[b].x}" y2="${F[b].y}"/>`).join('');
 }
 
@@ -86,7 +105,7 @@ function renderMap() {
     (S.sea && SC.seaPower ? `<line class="march" stroke="${FAC[SC.seaPower][1]}" x1="${F[CAP[SC.seaPower]].x}" y1="${F[CAP[SC.seaPower]].y}" x2="${F[S.sea.t].x - 8}" y2="${F[S.sea.t].y + 10}" marker-end="url(#ah)"/>` : '');
   $('#nodes').innerHTML = Object.keys(F).map(id => {
     const f = F[id], n = S.nodes[id], col = FAC[n.o][1], v = VIS[id] || 0;
-    const glyph = f.t === 'c' ? '<rect x="-6" y="-6" width="12" height="12" rx="2" fill="#141c18" opacity=".55"/>' : f.t === 's' ? '<path d="M-7 2 q3.5 -4 7 0 t7 0" stroke="#141c18" stroke-width="2.2" fill="none"/>' : f.t === 'p' ? '<path d="M-7 -6 L-2 6 M7 -6 L2 6" stroke="#141c18" stroke-width="2.4"/>' : '<path d="M-7 5 L0 -7 L7 5Z" fill="#141c18" opacity=".6"/>';
+    const glyph = f.t === 'c' ? '<path d="M-5.5 5 V0 H5.5 V5 Z M-3.4 0 C-3.8 -2.4 -1.8 -3.8 0 -6.2 C1.8 -3.8 3.8 -2.4 3.4 0 Z" fill="#fbf0d2"/>' : f.t === 's' ? '<path d="M-6.5 -1 q3.25 -3.4 6.5 0 t6.5 0 M-6.5 3.4 q3.25 -3.4 6.5 0 t6.5 0" stroke="#fbf0d2" stroke-width="1.8" fill="none" stroke-linecap="round"/>' : f.t === 'p' ? '<path d="M-6.5 -5 L-2 5.5 M6.5 -5 L2 5.5" stroke="#fbf0d2" stroke-width="2.2" stroke-linecap="round"/>' : '<path d="M-6.5 5 L-2.4 -2.6 L0 0 L2.6 -5.6 L6.5 5 Z" fill="#fbf0d2"/>';
     const walls = n.lv.walls ? `<circle class="far" r="${14 + n.lv.walls * 1.5}" fill="none" stroke="${col}" stroke-width="1.5" opacity=".55"/>` : '';
     let tok = '';
     const t = tot(n);
@@ -109,9 +128,9 @@ function renderMap() {
       if (hostileTo(id)) { const fg = armiesAt(id).reduce((x, y) => x + y.u.gun, 0); const pc = Math.round(winP(atkStr(u, src.hp, (src.fat || 0) + (two ? 22 : 12), true, fg, id), enemyDef(id)) * 100); odds = `<g class="tok" transform="translate(0 -33)"><rect x="-21" y="-10" width="42" height="18" rx="9" fill="${pc >= 60 ? '#2f7a45' : pc >= 30 ? '#a2742a' : '#9b3a2a'}" stroke="#0c120e"/><text y="4" fill="#fff">${two ? ' ' : ''}${pc}%</text>${two ? '<text x="-13" y="4" fill="#fff">2</text>' : ''}</g>`; }
       else odds = `<g class="tok" transform="translate(0 -33)"><rect x="-15" y="-10" width="30" height="18" rx="9" fill="${two ? '#3a5a8a' : '#4a6a52'}" stroke="#0c120e"/><text y="4" fill="#fff">${two ? '2' : '→'}</text></g>`;
     }
-    return `<g class="node" data-f="${id}" transform="translate(${f.x} ${f.y})" tabindex="0" role="button" aria-label="${f.n}, ${FAC[n.o][0]}"><rect x="-26" y="-22" width="52" height="56" rx="10" fill="transparent"/>${ring}${S.sel === id || MODE === id ? '<circle class="sel far" r="17"/>' : ''}${walls}<g class="far"><circle r="12" fill="${col}" stroke="#0c120e" stroke-width="2"/>${glyph}</g><text y="28" text-anchor="middle">${f.n}</text>${tok}${ar}${spy}${eye}${warn}${odds}</g>`;
+    return `<g class="node" data-f="${id}" transform="translate(${f.x} ${f.y})" tabindex="0" role="button" aria-label="${f.n}, ${FAC[n.o][0]}"><rect x="-26" y="-22" width="52" height="56" rx="10" fill="transparent"/>${ring}${S.sel === id || MODE === id ? '<circle class="sel far" r="17"/>' : ''}${walls}<g class="far"><circle r="13.6" fill="url(#gold)" stroke="#2a1d10" stroke-width="1.2"/><circle r="10.6" fill="${col}" stroke="#2a1d10" stroke-width=".8"/><circle r="10.6" fill="url(#gloss)"/>${glyph}</g><text y="28" text-anchor="middle">${f.n}</text>${tok}${ar}${spy}${eye}${warn}${odds}</g>`;
   }).join('');
-  renderForts();
+  renderForts(); drawTerr();
   $$('.node').forEach(el => { const go = e => { if (e) e.stopPropagation(); if (DRAG) return; clickNode(el.dataset.f); }; el.onclick = go; el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); clickNode(el.dataset.f); } }; });
   $('#legend').innerHTML = Object.entries(FAC).map(([k, v]) => `<span class="${S.dead[k] ? 'dead' : ''}"><i style="background:${v[1]}"></i>${v[0]}</span>`).join('') + '<button data-lg>Key</button><span class="lgt">Zoom in (or tap View) to see each fort up close · Tag in your colour: your troops (dim = resting), bar = health, red edge = tired · ⚠n: enemy arrives in n seasons · ! = unrest · pink eye = unusual activity (a spy?), gold eye = your counter-spy · dotted orange = siege · Res: regional resources</span>';
   const lb = $('#legend [data-lg]'); if (lb) lb.onclick = e => { e.stopPropagation(); $('#legend').classList.toggle('shut'); lb.textContent = $('#legend').classList.contains('shut') ? 'Key' : 'Hide key'; };

@@ -193,3 +193,8 @@ Ideas for next maps: the Delhi Sultanate, Vijayanagara, the Ahoms, Ranjit Singh'
 - Weaker bots (passive, aggressive) lose about as often as on the original maps. Single maps vary from run to run, as they do on the originals.
 - `tools/tune.py` runs quick trials with trial adjustments for one map.
 
+## v7.0: painted look (in progress)
+- The map is painted in the manner of a Mughal or Rajput miniature: sage, ochre and sienna land with watercolour washes, ink stippling and paper grain; craggy tiered rocks; trees; lapis seas with ripples; inked rivers and coasts; soft washes of each realm's colour; and an ornamental maroon-and-gold border with corner rosettes and a title cartouche.
+- Forts close up are Indian forts: red sandstone (cities), basalt and laterite (hill forts on painted scarps), weathered laterite (sea forts); round bastions with rounded battlements, domed pavilions on high walls, pointed-arch gates, a palace with an onion dome and minarets in cities. Zoomed out, forts are gold-rimmed enamel medallions.
+- The map's rocks, trees and waves are drawn as one vector picture, so panning stays smooth on phones.
+
