@@ -116,7 +116,7 @@ const MP = (() => {
   async function botTurn(X, timedOut) {
     busy = true; const v0 = ver, pend = PEND.slice();
     try {
-      S = view(X); VIS = visMap(); window.BOTS.smart();
+      S = view(X); repairState(S); VIS = visMap(); window.BOTS.smart();
       endTurn({ player: true, ai: true, world: lastInRound() }); S.battleQ = []; absorb(S, X);
       S = view(me || room.order.find(y => y !== X) || X); VIS = visMap(); viewVer = -1; // your own screen is back before waiting on the network
       const patch = {};
@@ -172,7 +172,7 @@ const MP = (() => {
     if (!C || !room) return;
     if (ver === viewVer && inGame) { drawBar(); return; }
     if (!me) { toastMsg('You are watching: your seat is held by a bot.'); }
-    S = view(me || room.order[0]); viewVer = ver;
+    S = view(me || room.order[0]); repairState(S); viewVer = ver;
     if (!inGame) { inGame = true; closeM(); enterGame(); MP.ui(true); } else render();
     drawBar();
     if (room.status === 'over') showOver();

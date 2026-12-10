@@ -31,7 +31,7 @@ function setupDialog(id) {
 }
 
 function enterGame() {
-  initEconomy(); spyInit(); S.allies = S.allies || {}; S.battleQ = S.battleQ || []; if (S.gc === undefined) S.gc = false; if (S.cfg.anim === undefined) S.cfg.anim = true;
+  repairState(S); initEconomy(); spyInit(); S.allies = S.allies || {}; S.battleQ = S.battleQ || []; if (S.gc === undefined) S.gc = false; if (S.cfg.anim === undefined) S.cfg.anim = true;
   MODE = null; SUB = null; POP = null; PEND = []; TECHSEL = null;
   $('#home').hidden = true; $('#game').hidden = false; scrollTo(0, 0); document.title = SC.title;
   { let pref = null; try { pref = localStorage.getItem('swarajya-side'); } catch (e) { } $('#game').classList.toggle('sideshut', matchMedia('(max-width:700px)').matches || pref === '0'); }

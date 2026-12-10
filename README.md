@@ -178,3 +178,9 @@ Ideas for next maps: the Delhi Sultanate, Vijayanagara, the Ahoms, Ranjit Singh'
 - Fixed (online): selecting an enemy fort offered "Attack / Cavalry ride / Bombard from" forts held by other players; the game now refuses such orders too.
 - Balance re-checked with rival spies in play (`tools/balance-latest.txt`): win rates moved only within trial noise. `tools/sim_spies.py` tests the feature.
 
+## v6.6: "NaN men" fix
+- Fixed: on India 1707, Asia 1526 and World 1750 no power had a fighting-strength multiplier, so every computer army's strength was NaN (not a number). Its attacks always failed and cut the defending garrison by a NaN share, leaving forts such as Agra showing "NaN men" that no spy could read. A power without its own multiplier now fights at normal strength.
+- Saves and online games carrying a broken number are repaired when loaded (`repairState`).
+- `tools/check_numbers.py` plays every map, side, game type and difficulty and stops at the first unreadable number.
+- Known: with armies fighting properly, the big maps are now easy for skilled play (smart bot 75–100% on most levels) and hard for careless play; they need re-tuning (see `tools/balance-latest.txt`).
+

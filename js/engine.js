@@ -81,7 +81,7 @@ const tot = n => sumU(n.u) + sumU(n.t);
 
 /* enemy armies */
 const men = a => sumU(a.u);
-const aStr = (a, mode, foeGuns) => uStr(a.u, mode, foeGuns || 0) * FM[a.f] * fatM(a.fat) * ((a.hp ?? 100) / 100);
+const aStr = (a, mode, foeGuns) => uStr(a.u, mode, foeGuns || 0) * (FM[a.f] ?? 1) * fatM(a.fat) * ((a.hp ?? 100) / 100);
 const shrink = (a, k) => scaleU(a.u, k);
 /* capped losses: a percentage of a force, but never fewer than lo or more than hi men,
    so raids and sabotage hurt small forces and big ones in proportion without wiping out armies */
@@ -90,6 +90,23 @@ function cutU(o, pct, lo, hi) { const t = sumU(o); if (!t) return 0; const rm = 
 const cutA = (a, pct, lo, hi) => cutU(a.u, pct, lo, hi);
 const cutG = (n, pct, lo, hi) => { const rm = capLoss(n.g, pct, lo, hi); n.g -= rm; return rm; };
 const comp = a => compU(a.u);
+/* repair numbers that a bad save or an old bug left unreadable (NaN, or null after saving): garrisons, troops, armies, treasury */
+function repairState(st) {
+  const num = v => typeof v === 'number' && isFinite(v); let fixed = 0;
+  const fixU = o => { if (!o) return; for (const k of Object.keys(o)) if (!num(o[k])) { o[k] = 0; fixed++; } };
+  for (const n of Object.values(st.nodes || {})) {
+    if (!num(n.cap)) { n.cap = 20; fixed++; }
+    if (!num(n.g)) { n.g = n.o === 'S' ? 0 : Math.min(n.cap, 15); fixed++; }
+    fixU(n.u); fixU(n.t); fixU(n.rec);
+    if (n.hp) for (const k of Object.keys(n.hp)) if (!num(n.hp[k])) { n.hp[k] = 100; fixed++; }
+    if (!num(n.mor)) { n.mor = 50; fixed++; }
+  }
+  for (const a of st.armies || []) { fixU(a.u); if (a.hp !== undefined && !num(a.hp)) { a.hp = 100; fixed++; } if (!num(a.fat || 0)) { a.fat = 0; fixed++; } }
+  st.armies = (st.armies || []).filter(a => sumU(a.u) > 0);
+  for (const k of ['gold', 'grain', 'loy']) if (k in st && !num(st[k])) { st[k] = k === 'loy' ? 50 : 0; fixed++; }
+  if (st.res) fixU(st.res);
+  return fixed;
+}
 function mk(f, n, at) { const u = Z(); for (const [k, v] of Object.entries(MIX[f] || { inf: 1 })) u[k] = Math.round(n * v); return { id: S.aid++, f, at, u, next: null, seen: false, fat: 0, hp: 100 }; }
 
 /* ---------- state ---------- */
